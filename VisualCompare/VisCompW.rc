@@ -37,7 +37,7 @@ BEGIN
             VALUE "CompanyName", "Max Rusov\0"
             VALUE "LegalCopyright", "(c) 2010-2018, Max Rusov\0"
             VALUE "ProductName", "VisComp\0"
-            VALUE "ProductVersion", "1.0\0"
+            VALUE "ProductVersion", "1." BuildS "\0"
         END
     END
     BLOCK "VarFileInfo"

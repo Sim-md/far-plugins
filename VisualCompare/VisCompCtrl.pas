@@ -178,7 +178,23 @@ interface
       strSkipAllBut,
 
       strOk,
-      strCancel
+      strCancel,
+      strOpCopy,
+      strOpMove,
+      strOpDelete,
+      strOpSource,
+      strOpLeft,
+      strOpRight,
+      strOpDest,
+      strOpReplace,
+      strOpRemove,
+      strOpRemoveTree,
+      strOpSame,
+      strOpLocal,
+      strOpMissing,
+      strOpUnsafe,
+      strOpFailed,
+      strOpName
     );
 
 

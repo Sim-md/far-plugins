@@ -70,8 +70,8 @@ interface
   type
     { Тип процедуры перечисления элементов каталога. }
     TEnumFilesFunc = function(const aPath :TString; const aSRec :TWin32FindData) :Boolean
-      {$if defined(CPUAARCH64)}is nested; stdcall{$elseif not defined(bOldLocalCall)}of object{$endif};
-    TEnumFilesCallback = {$ifdef CPUAARCH64}TEnumFilesFunc{$else}TMethod{$endif};
+      {$if defined(VCNativeFPC)}is nested; stdcall{$elseif not defined(bOldLocalCall)}of object{$endif};
+    TEnumFilesCallback = {$ifdef VCNativeFPC}TEnumFilesFunc{$else}TMethod{$endif};
 
     { Параметры перечисления элементов каталога. }
     TEnumFileOptions = set of (
@@ -421,7 +421,7 @@ interface
     asm pop ECX; end;
  {$else}
   begin
-   {$ifdef CPUAARCH64}
+   {$ifdef VCNativeFPC}
     Result := AProc(aPath, ARec);
    {$else}
     Result := TEnumFilesFunc(AProc)(aPath, ARec);
@@ -471,7 +471,7 @@ interface
 
   function WinEnumFilesEx(const aFolderName :TString; const aMasks :TString; aAttrs :DWORD; aOptions :TEnumFileOptions; const aProc :TEnumFilesCallback) :Boolean;
 
-    function locEnumFolder(const APath :TString; const ARec :TWin32FindData) :Boolean; {$ifdef CPUAARCH64}stdcall;{$endif}
+    function locEnumFolder(const APath :TString; const ARec :TWin32FindData) :Boolean; {$ifdef VCNativeFPC}stdcall;{$endif}
     var
       vPath :TString;
     begin
@@ -499,7 +499,7 @@ interface
       if not WinEnumFiles(aFolderName, aMasks, aAttrs, aProc) then
         Exit;
     if efoRecursive in aOptions then
-      if not WinEnumFiles(aFolderName, '*.*', (aAttrs and not cDirMask) or faEnumFolders, {$ifdef CPUAARCH64}locEnumFolder{$else}LocalAddr(@locEnumFolder){$endif}) then
+      if not WinEnumFiles(aFolderName, '*.*', (aAttrs and not cDirMask) or faEnumFolders, {$ifdef VCNativeFPC}locEnumFolder{$else}LocalAddr(@locEnumFolder){$endif}) then
         Exit;
     if efoFilesFirst in aOptions then
       if not WinEnumFiles(aFolderName, aMasks, aAttrs, aProc) then

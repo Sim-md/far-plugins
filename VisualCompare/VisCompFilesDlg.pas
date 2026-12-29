@@ -127,6 +127,7 @@ interface
       procedure ViewOrEditCurrent(AEdit :Boolean);
       procedure CompareSelectedContents;
 //    procedure DeleteSelected;  
+      procedure FileAction(Action :TMessages);
       procedure MainMenu;
       procedure OptionsMenu;
       procedure ColorsMenu;
@@ -144,7 +145,7 @@ interface
 {******************************************************************************}
 
   uses
-    MixDebug;
+    VisCompActions, MixDebug;
 
  {-----------------------------------------------------------------------------}
 
@@ -1028,6 +1029,81 @@ interface
 
  {-----------------------------------------------------------------------------}
 
+  procedure TFilesDlg.FileAction(Action :TMessages);
+  var
+    Side, I, Row :Integer;
+    Items :TStringList;
+    Changed :Boolean;
+    Item :TCmpFileItem;
+    Folder :TCmpFolder;
+    Parents :TStringList;
+    Index :Integer;
+  begin
+    if not FComp.LocalFolders then begin
+      ShowMessage(GetMsgStr(Action), GetMsgStr(strOpLocal));
+      Exit;
+    end;
+    Side := GetCurSide;
+    if Side < 0 then begin
+      Side := ShowMessageBut(GetMsgStr(Action), GetMsgStr(strOpSource) + #10 +
+        FItems.Folder1 + #10 + FItems.Folder2,
+        [GetMsgStr(strOpLeft), GetMsgStr(strOpRight), GetMsgStr(strCancel)]);
+      if (Side < 0) or (Side > 1) then Exit;
+    end;
+    Items := TStringList.Create;
+    Changed := False;
+    Row := FGrid.CurRow;
+    try
+      // Never substitute the cursor for a selection on the other side.
+      if FSelectedCount[0] + FSelectedCount[1] > 0 then
+        GetSelected(Items, Side, False)
+      else
+        GetSelectedOrCurrent(Items, Side, False);
+      if Items.Count = 0 then begin
+        ShowMessage(GetMsgStr(Action), GetMsgStr(strOpMissing));
+        Exit;
+      end;
+      for I := 0 to Items.Count - 1 do begin
+        Item := Items.Objects[I] as TCmpFileItem;
+        if not RunFileAction(Action, Item, Side, Changed) then Break;
+      end;
+    finally
+      FreeObj(Items);
+      if Changed then begin
+        SendMsg(DM_ENABLEREDRAW, 0, 0);
+        try
+          // The rescan replaces all item pointers. Restore the open path by name.
+          Parents := TStringList.Create;
+          try
+            Folder := FItems;
+            while Folder.ParentItem <> nil do begin
+              Parents.Add(Folder.ParentItem.Name);
+              Folder := Folder.ParentItem.ParentGroup;
+            end;
+            FComp.Rescan;
+            FItems := FComp.Results;
+            UpdateFolderDidgets(FItems);
+            for I := Parents.Count - 1 downto 0 do begin
+              if not FItems.FindKey(Pointer(Parents[I]), 0, [foBinary], Index) then Break;
+              Item := FItems[Index];
+              if Item.Subs = nil then Break;
+              FItems := Item.Subs;
+            end;
+          finally
+            FreeObj(Parents);
+          end;
+          ReinitGrid;
+          if Row >= FFilter.Count then Row := FFilter.Count - 1;
+          if Row >= 0 then SetCurrent(Row, lmSafe);
+        finally
+          SendMsg(DM_ENABLEREDRAW, 1, 0);
+        end;
+        FARAPI.Control(PANEL_ACTIVE, FCTL_UPDATEPANEL, 1, nil);
+        FARAPI.Control(PANEL_PASSIVE, FCTL_UPDATEPANEL, 1, nil);
+      end;
+    end;
+  end;
+
   procedure TFilesDlg.MainMenu;
   var
     vMenu :TFarMenu;
@@ -1059,9 +1135,9 @@ interface
         1:  {-};
         2:  ViewOrEditCurrent(False);
         3:  ViewOrEditCurrent(True);
-        4:  Sorry;
-        5:  Sorry;
-        6:  Sorry;
+        4:  FileAction(strOpCopy);
+        5:  FileAction(strOpMove);
+        6:  FileAction(strOpDelete);
         7:  {-};
         8:  CompareSelectedContents;
         9:  GotoCurrent;
@@ -1817,11 +1893,11 @@ interface
       KEY_F4:
         ViewOrEditCurrent(True);
       KEY_F5:
-        Sorry;
+        FileAction(strOpCopy);
       KEY_F6:
-        Sorry;
+        FileAction(strOpMove);
       KEY_F8:
-        Sorry; //DeleteSelected;
+        FileAction(strOpDelete);
       KEY_F9:
         OptionsMenu;
 

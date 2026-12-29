@@ -38,6 +38,7 @@
   {Free Pascal}
 
   {$Define bFreePascal}
+  {$ifdef CPUAARCH64}{$define VCNativeFPC}{$endif}
   {$Define bInline}
   {-$Define bUnicodeStr}        { Поддерживается тип UnicodeString }
 
@@ -232,7 +233,7 @@
    {$AsmMode Intel}
   {$endif}
   {$packset 1}
-  {$ifdef CPUAARCH64}
+  {$ifdef VCNativeFPC}
    {$modeswitch nestedprocvars}
   {$endif}
 {$else}

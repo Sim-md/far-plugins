@@ -300,7 +300,7 @@ interface
   procedure AbstractError;
   procedure CtrlBreakException;
 
-  {$ifndef CPUAARCH64}
+  {$ifndef VCNativeFPC}
   function LocalAddr(Proc :Pointer) :TMethod;
   {$endif}
 
@@ -1714,7 +1714,7 @@ interface
   end;
 
 
- {$ifndef CPUAARCH64}
+ {$ifndef VCNativeFPC}
  {$ifdef b64}
   function LocalAddr({rcx:@Result;} {rdx}Proc :Pointer) :TMethod; assembler; {$ifdef bFreePascal}nostackframe;{$endif bFreePascal}
   asm
@@ -1728,7 +1728,7 @@ interface
     mov [edx].DWORD, Proc
   end;
  {$endif b64}
- {$endif CPUAARCH64}
+ {$endif VCNativeFPC}
 
  {-----------------------------------------------------------------------------}
 
