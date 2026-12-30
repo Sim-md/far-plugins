@@ -286,6 +286,8 @@ interface
 
   procedure TFarEdit.ClearSelection;
   begin
+    { A collapsed selection may still have an anchor, even when not visible. }
+    FSelMethod := smNone;
     if FSelShow then begin
       FSelShow  := False;
       Redraw;
@@ -404,10 +406,8 @@ interface
     if (ACmd >= cmGoFirst) and (ACmd <= cmGoLast) then begin
       if AShift then
         LocStartSelection
-      else begin
+      else
         ClearSelection;
-        FSelMethod := smNone;
-      end;
     end else
       FSelMethod := smNone;
 

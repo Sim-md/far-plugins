@@ -1,4 +1,4 @@
-# VisualCompare 1.23 for Far Manager 3
+# VisualCompare 1.24 for Far Manager 3
 
 Build ARM64 as described in [README-ARM64.md](README-ARM64.md).
 For Intel targets use a Free Pascal 3.3.1 compiler with matching Windows RTL

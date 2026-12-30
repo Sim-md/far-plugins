@@ -1,2 +1,2 @@
-#define BuildS "23"
-#define Build 23
+#define BuildS "24"
+#define Build 24
