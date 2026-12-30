@@ -123,6 +123,11 @@ interface
     end;
 
 
+    TCharOffsets = array[0..1] of Integer;
+    TDiffBlock = record
+      First, After :TCharOffsets;  { Zero-based, half-open range on each side }
+    end;
+
     TRowDiff = class(TBasis)
     public
       constructor CreateEx(AStr1, AStr2 :PTChar);
@@ -131,10 +136,12 @@ interface
       procedure Compare(AAStr1, AAStr2 :PTChar);
 
       function GetDiffBits(AVer :Integer) :TBits;
+      function FindBlock(ASide, APos :Integer; AForward :Boolean; out AStart :TCharOffsets) :Boolean;
 
     private
       FDiff1 :TBits;
       FDiff2 :TBits;
+      FBlocks :array of TDiffBlock;
 
      {$ifdef bFastCompareRow}
       FUpStr1, FUpStr2 :PTChar;
@@ -1076,16 +1083,42 @@ interface
 
 
   procedure TRowDiff.Compare(AAStr1, AAStr2 :PTChar);
+  var
+    vCount :Integer;
 
-    procedure MarkStr(AStr1, AStr2 :PTChar; ACount :Integer; ADiff :Boolean = True);
+    function InsidePair(AStr :PTChar; APos :Integer) :Boolean;
+    begin
+      Result := (APos > 0) and ((Ord(AStr[APos-1]) and $FC00) = $D800)
+        and ((Ord(AStr[APos]) and $FC00) = $DC00);
+    end;
+
+    procedure MarkDiff(AStr1, AStr2 :PTChar; ACount1, ACount2 :Integer);
     var
       I :Integer;
+      vBlock :TDiffBlock;
     begin
-      for I := 0 to ACount - 1 do begin
-        if AStr1 <> nil then
-          FDiff1[AStr1 - AAStr1 + I] := ADiff;
-        if AStr2 <> nil then
-          FDiff2[AStr2 - AAStr2 + I] := ADiff;
+      if (ACount1 = 0) and (ACount2 = 0) then Exit;
+      vBlock.First[0] := AStr1 - AAStr1;
+      vBlock.First[1] := AStr2 - AAStr2;
+      vBlock.After[0] := vBlock.First[0] + ACount1;
+      vBlock.After[1] := vBlock.First[1] + ACount2;
+      for I := vBlock.First[0] to vBlock.After[0] - 1 do FDiff1[I] := True;
+      for I := vBlock.First[1] to vBlock.After[1] - 1 do FDiff2[I] := True;
+
+      { Keep the two offsets paired even for insertions and deletions.
+        A shared UTF-16 surrogate must not split a navigation target. }
+      if InsidePair(AAStr1, vBlock.First[0]) then Dec(vBlock.First[0]);
+      if InsidePair(AAStr2, vBlock.First[1]) then Dec(vBlock.First[1]);
+      if InsidePair(AAStr1, vBlock.After[0]) then Inc(vBlock.After[0]);
+      if InsidePair(AAStr2, vBlock.After[1]) then Inc(vBlock.After[1]);
+
+      if (vCount > 0) and (vBlock.First[0] <= FBlocks[vCount-1].After[0])
+        and (vBlock.First[1] <= FBlocks[vCount-1].After[1]) then
+        FBlocks[vCount-1].After := vBlock.After
+      else begin
+        if vCount = Length(FBlocks) then SetLength(FBlocks, 2*vCount + 1);
+        FBlocks[vCount] := vBlock;
+        Inc(vCount);
       end;
     end;
 
@@ -1128,8 +1161,7 @@ interface
           LocCheckSpace(vStr1, ACount1);
           LocCheckSpace(vStr2, ACount2);
 
-          MarkStr(vStr1, nil, ACount1);
-          MarkStr(nil, vStr2, ACount2);
+          MarkDiff(vStr1, vStr2, ACount1, ACount2);
         end;
       end;
 
@@ -1268,20 +1300,20 @@ interface
         if vRes in [scrEqual, scrSimilar] then begin
           if vRes <> scrEqual then
             { Разный регистр или Space/Tab}
-            MarkStr(vStr1, vStr2, 1);
+            MarkDiff(vStr1, vStr2, 1, 1);
           Inc(vStr1);
           Inc(vStr2);
         end else
         begin
           if CharIsSpace(vStr1^) then begin
             if not optTextIgnoreSpace then
-              MarkStr(vStr1, nil, 1);
+              MarkDiff(vStr1, vStr2, 1, 0);
             Inc(vStr1);
             Continue;
           end;
           if CharIsSpace(vStr2^) then begin
             if not optTextIgnoreSpace then
-              MarkStr(nil, vStr2, 1);
+              MarkDiff(vStr1, vStr2, 0, 1);
             Inc(vStr2);
             Continue;
           end;
@@ -1300,9 +1332,8 @@ interface
     end;
 
 
-    procedure LocCompareRowBreak(var ALen1, ALen2 :Integer);
+    function LocCompareRowBreak(var ALen1, ALen2 :Integer) :Boolean;
     var
-      vEqual :Boolean;
       vStr1, vStr2 :PTChar;
     begin
       vStr1 := AAStr1 + ALen1 - 1;
@@ -1311,32 +1342,25 @@ interface
         Dec(vStr1);
         Dec(vStr2);
       end;
-      vEqual := not ((vStr1 >= AAStr1) and CharIsCRLF(vStr1^)) and not ((vStr2 >= AAStr2) and CharIsCRLF(vStr2^));
+      Result := not ((vStr1 >= AAStr1) and CharIsCRLF(vStr1^)) and not ((vStr2 >= AAStr2) and CharIsCRLF(vStr2^));
 
-      while (ALen1 > 0) and CharIsCRLF((AAStr1 + ALen1 - 1)^) do begin
-        if not vEqual and not optTextIgnoreCRLF then
-          FDiff1[ALen1 - 1] := True;
-        Dec(ALen1);
-      end;
-
-      while (ALen2 > 0) and CharIsCRLF((AAStr2 + ALen2 - 1)^) do begin
-        if not vEqual and not optTextIgnoreCRLF then
-          FDiff2[ALen2 - 1] := True;
-        Dec(ALen2);
-      end;
+      while (ALen1 > 0) and CharIsCRLF((AAStr1 + ALen1 - 1)^) do Dec(ALen1);
+      while (ALen2 > 0) and CharIsCRLF((AAStr2 + ALen2 - 1)^) do Dec(ALen2);
     end;
 
 
   var
     vLen1, vLen2 :Integer;
+    vSameBreak :Boolean;
   begin
+    vCount := 0;
     vLen1 := StrLen(AAStr1);
     vLen2 := StrLen(AAStr2);
 
     FDiff1.Size := vLen1;
     FDiff2.Size := vLen2;
 
-    LocCompareRowBreak(vLen1, vLen2);
+    vSameBreak := LocCompareRowBreak(vLen1, vLen2);
 
    {$ifdef bFastCompareRow}
     Reindex(AAStr1, vLen1, FUpStr1, FIndexes1);
@@ -1344,6 +1368,9 @@ interface
    {$endif bFastCompareRow}
 
     ComparePart(AAStr1, AAStr2, AAStr1 + vLen1, AAStr2 + vLen2, cStrBegFactor);
+    if not vSameBreak and not optTextIgnoreCRLF then
+      MarkDiff(AAStr1 + vLen1, AAStr2 + vLen2, FDiff1.Size - vLen1, FDiff2.Size - vLen2);
+    SetLength(FBlocks, vCount);
   end;
 
 
@@ -1417,6 +1444,30 @@ interface
             Result := scrSimilar;
         end else
           Result := scrDiff;
+      end;
+    end;
+  end;
+
+
+  function TRowDiff.FindBlock(ASide, APos :Integer; AForward :Boolean; out AStart :TCharOffsets) :Boolean;
+  var
+    I :Integer;
+  begin
+    Result := False;
+    for I := 0 to High(FBlocks) do begin
+      if FBlocks[I].First[ASide] > APos then begin
+        if AForward then begin
+          AStart := FBlocks[I].First;
+          Result := True;
+        end;
+        Break;
+      end;
+      { Skip the current block even when the caret is in its middle.
+        A zero-length range denotes the gap on the other side. }
+      if not AForward and (FBlocks[I].First[ASide] < APos)
+        and (FBlocks[I].After[ASide] <= APos) then begin
+        AStart := FBlocks[I].First;
+        Result := True;
       end;
     end;
   end;

@@ -168,8 +168,8 @@ $ #VisualCompare: Porównanie tekstów#
  #Alt-Góra#    Przejdź do poprzedniej linii z różnicą
  #Alt-Home#    Przejdź do pierwszej różnicy w pliku
  #Alt-End#     Przejdź do ostatniej różnicy w pliku
- #Alt-Lewo#    Przejdź do poprzedniej różnicy w tej samej linii
- #Alt-Prawo#   Przejdź do następnej różnicy w tej samej linii
+ #Alt-Lewo#    Przejdź na początek poprzedniego bloku różnic w tej linii
+ #Alt-Prawo#   Przejdź na początek następnego bloku różnic w tej linii
 
  #F2#          Menu poleceń
  #F9#          Menu opcji

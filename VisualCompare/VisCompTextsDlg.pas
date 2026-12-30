@@ -136,7 +136,8 @@ interface
 
 
 
-  function CorrectPosByTabs(AStr :PTChar; ALen :Integer; APos :Integer; ATabLen :Integer) :Integer;
+  function CorrectPosByTabs(AStr :PTChar; ALen :Integer; APos :Integer; ATabLen :Integer;
+    ACell :Boolean = False) :Integer;
   var
     vEnd :PTChar;
     vPos, vSize :Integer;
@@ -152,12 +153,14 @@ interface
       end else
       begin
         vSize := ATabLen - (vPos mod ATabLen);
+        if ACell and (APos < vSize) then Exit;
         Inc(Result);
         Dec(APos, vSize);
         Inc(vPos, vSize);
       end;
       Inc(AStr);
     end;
+    if ACell then Inc(Result, APos);
   end;
 
 
@@ -1062,12 +1065,11 @@ interface
 
   procedure TTextsDlg.GotoCharDiff(AForward :Boolean);
   var
-    vGrid :TFarEdit;
+    vGrid, vOther :TFarEdit;
     vDiff :TRowDiff;
-    vBits :TBits;
-    vPtr :PTString;
-    vRow, vSide, I, vCol, vTarget :Integer;
-    vChanged, vPair :Boolean;
+    vRow, vSide, vPos, I :Integer;
+    vStart :TCharOffsets;
+    vText :array[0..1] of PTChar;
   begin
     vGrid := GetCurGrid;
     if vGrid = nil then Exit;
@@ -1080,42 +1082,27 @@ interface
       Exit;
     end;
 
-    { An insertion may be marked on only one side. Compare screen columns
-      using the same tab stops as AddStrExpandTabsWithBits. }
-    vTarget := -1;
-    for vSide := 0 to 1 do begin
-      vBits := vDiff.GetDiffBits(vSide);
-      vPtr := FDiff.Text[vSide].PStrings[FDiff[vRow].FRow[vSide]];
-      I := 0;
-      vCol := 0;
-      while I < vBits.Size do begin
-        if not AForward and (vCol >= vGrid.EdtPos) then Break;
-        vPair := (Ord(vPtr^[I+1]) >= $D800) and (Ord(vPtr^[I+1]) <= $DBFF)
-          and (I+1 < vBits.Size) and (Ord(vPtr^[I+2]) >= $DC00)
-          and (Ord(vPtr^[I+2]) <= $DFFF);
-        vChanged := vBits[I] or (vPair and vBits[I+1]);
-        if vChanged then begin
-          if AForward then begin
-            if vCol > vGrid.EdtPos then begin
-              if (vTarget < 0) or (vCol < vTarget) then vTarget := vCol;
-              Break;
-            end;
-          end else if vCol > vTarget then
-            vTarget := vCol;
-        end;
-        if vPtr^[I+1] = charTab then
-          Inc(vCol, optTabSize - vCol mod optTabSize)
-        else
-          Inc(vCol, 1 + Ord(vPair));
-        Inc(I, 1 + Ord(vPair));
-      end;
-    end;
-    if vTarget < 0 then begin
+    vSide := Ord(vGrid = FGrid2);
+    if vSide = 0 then vOther := FGrid2 else vOther := FGrid1;
+    for I := 0 to 1 do
+      vText[I] := FDiff.Text[I].StrPtrs[FDiff[vRow].FRow[I]];
+    vPos := CorrectPosByTabs(vText[vSide], vDiff.GetDiffBits(vSide).Size,
+      vGrid.EdtPos, optTabSize, True);
+    if not vDiff.FindBlock(vSide, vPos, AForward, vStart) then begin
       Beep;
       Exit;
     end;
-    vGrid.ClearSelection;
-    vGrid.GotoEdtPos(vTarget, lmScroll);
+
+    { SyncGrids normally mirrors the column. After unequal replacements
+      the same block can start in a different column in each pane. }
+    SendMsg(DM_ENABLEREDRAW, 0, 0);
+    try
+      vGrid.ClearSelection;
+      vGrid.GotoEdtPos(ChrExpandTabsLen(vText[vSide], vStart[vSide], optTabSize), lmScroll);
+      vOther.GotoEdtPos(ChrExpandTabsLen(vText[1-vSide], vStart[1-vSide], optTabSize), lmScroll);
+    finally
+      SendMsg(DM_ENABLEREDRAW, 1, 0);
+    end;
   end;
 
 
