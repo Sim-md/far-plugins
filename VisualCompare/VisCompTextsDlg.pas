@@ -383,7 +383,7 @@ interface
 
     if optTextHorzDiv then begin
       { Горизонтальная раскладка }
-      vCenter := vRect.Top + (vRect.Bottom - vRect.Top) div 2;
+      vCenter := vRect.Top + vHeight div 2;
       FHeadWidth1 := vRect.Right - vRect.Left;
       FHeadWidth2 := FHeadWidth1;
 
