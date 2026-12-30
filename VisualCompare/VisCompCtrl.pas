@@ -194,7 +194,9 @@ interface
       strOpMissing,
       strOpUnsafe,
       strOpFailed,
-      strOpName
+      strOpName,
+      strMNextCharDiff,
+      strMPrevCharDiff
     );
 
 

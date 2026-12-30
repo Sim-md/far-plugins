@@ -106,6 +106,7 @@ interface
 
       procedure CopySelected;
       procedure GotoNextDiff(AForward :Boolean; AFirst :Boolean = False);
+      procedure GotoCharDiff(AForward :Boolean);
       procedure ViewOrEditCurrent(AEdit :Boolean);
       procedure ChangeFileFormat;
       procedure MainMenu;
@@ -1059,6 +1060,65 @@ interface
   end;
 
 
+  procedure TTextsDlg.GotoCharDiff(AForward :Boolean);
+  var
+    vGrid :TFarEdit;
+    vDiff :TRowDiff;
+    vBits :TBits;
+    vPtr :PTString;
+    vRow, vSide, I, vCol, vTarget :Integer;
+    vChanged, vPair :Boolean;
+  begin
+    vGrid := GetCurGrid;
+    if vGrid = nil then Exit;
+    vRow := vGrid.CurRow;
+    vDiff := nil;
+    if (vRow >= 0) and (vRow < FDiff.DiffCount) then
+      vDiff := FDiff.GetRowDiff(vRow);
+    if vDiff = nil then begin
+      Beep;
+      Exit;
+    end;
+
+    { An insertion may be marked on only one side. Compare screen columns
+      using the same tab stops as AddStrExpandTabsWithBits. }
+    vTarget := -1;
+    for vSide := 0 to 1 do begin
+      vBits := vDiff.GetDiffBits(vSide);
+      vPtr := FDiff.Text[vSide].PStrings[FDiff[vRow].FRow[vSide]];
+      I := 0;
+      vCol := 0;
+      while I < vBits.Size do begin
+        if not AForward and (vCol >= vGrid.EdtPos) then Break;
+        vPair := (Ord(vPtr^[I+1]) >= $D800) and (Ord(vPtr^[I+1]) <= $DBFF)
+          and (I+1 < vBits.Size) and (Ord(vPtr^[I+2]) >= $DC00)
+          and (Ord(vPtr^[I+2]) <= $DFFF);
+        vChanged := vBits[I] or (vPair and vBits[I+1]);
+        if vChanged then begin
+          if AForward then begin
+            if vCol > vGrid.EdtPos then begin
+              if (vTarget < 0) or (vCol < vTarget) then vTarget := vCol;
+              Break;
+            end;
+          end else if vCol > vTarget then
+            vTarget := vCol;
+        end;
+        if vPtr^[I+1] = charTab then
+          Inc(vCol, optTabSize - vCol mod optTabSize)
+        else
+          Inc(vCol, 1 + Ord(vPair));
+        Inc(I, 1 + Ord(vPair));
+      end;
+    end;
+    if vTarget < 0 then begin
+      Beep;
+      Exit;
+    end;
+    vGrid.ClearSelection;
+    vGrid.GotoEdtPos(vTarget, lmScroll);
+  end;
+
+
   procedure TTextsDlg.CopySelected;
   var
     I, vSide, vRow, vLen, vBeg, vEnd :Integer;
@@ -1165,6 +1225,8 @@ interface
     [
       GetMsg(StrMNextDiff),
       GetMsg(StrMPrevDiff),
+      GetMsg(strMNextCharDiff),
+      GetMsg(strMPrevCharDiff),
       '',
       GetMsg(StrMView2),
       GetMsg(StrMEdit2),
@@ -1179,12 +1241,12 @@ interface
       case vMenu.ResIdx of
         0: GotoNextDiff(True);
         1: GotoNextDiff(False);
-        2: {};
-        3: ViewOrEditCurrent(False);
-        4: ViewOrEditCurrent(True);
-        5: ChangeFileFormat;
-        6: {};
-        7: OptionsMenu;
+        2: GotoCharDiff(True);
+        3: GotoCharDiff(False);
+        5: ViewOrEditCurrent(False);
+        6: ViewOrEditCurrent(True);
+        7: ChangeFileFormat;
+        9: OptionsMenu;
       end;
     finally
       FreeObj(vMenu);
@@ -1333,6 +1395,10 @@ interface
         GotoNextDiff(False);
       KEY_ALTDOWN:
         GotoNextDiff(True);
+      KEY_ALTLEFT:
+        GotoCharDiff(False);
+      KEY_ALTRIGHT:
+        GotoCharDiff(True);
 
       KEY_F2:
         MainMenu;
