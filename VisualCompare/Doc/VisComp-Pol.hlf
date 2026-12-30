@@ -1,0 +1,231 @@
+﻿.Language=Polish,Polish (Polski)
+.PluginContents=VisualCompare
+.Options CtrlStartPosChar=^<wrap>
+
+@Contents
+$ #VisualCompare: Wizualne porównanie plików i folderów#
+
+ Wtyczka służy do porównywania folderów i plików tekstowych. Wyniki
+porównania są wyświetlane jako dwukolumnowa lista, w której wszystkie
+różnice są zaznaczone kolorem.
+
+ Aby porównać z wiersza poleceń, należy użyć przedrostka VC:
+   #VC: Folder1 Folder2#
+ lub
+   #VC: Plik1 Plik2#
+
+ Obsługiwane jest porównywanie paneli wtyczek (z pewnymi ograniczeniami:
+podfoldery nie są porównywane, można porównać jedynie zawartość plików
+dla paneli z prawdziwymi plikami).
+
+ Obsługiwane jest porównanie z lokalną bazą SVN. Dla porównania należy użyć
+przedrostka "SVN:" jako jeden z porównywanych folderów. Np. za pomocą wiersza
+poleceń:
+
+   #VC: SVN: .#
+
+
+ ~Okno dialogowe porównania~@Compare@
+
+ ~Porównaj folder~@CompareFolders@
+ ~Porównaj pliki tekstowe~@CompareTexts@
+
+ ~Ustawienia~@Options@
+
+ ~O autorze~@About@
+
+@Compare
+$ #VisualCompare: Porównanie#
+
+ #Lewy/Prawy folder#
+   Nazwy folderów do porównania. Należy podać pełną ścieżkę.
+Dodatkowo można określić następujące "pseudo-foldery":
+
+   Plugin:  - Porównanie z panelem wtyczek
+   SVN:     - Porównanie z lokalną bazą danych SVN
+
+ #Maska plików#
+   Maska porównywanych plików. Można ustawić włączenie lub wykluczenie
+(maska wykluczenia następuje po znaku "|"). Wyrażenia regularne nie są
+obsługiwane w maskach.
+
+ #Rekursywnie#
+   Porównanie będzie rekursywnie porównywać wszystkie podfoldery. Opcja ta
+będzie ignorowana, przy porównywaniu paneli wtyczek.
+
+ #Omiń ukryte...#
+   Porównywanie ominie wszystkie pliki i foldery, które mają włączony
+atrybut Ukryty (Hidden).
+
+ #Pomiń niesparowane foldery#
+   Porównanie rekurencyjne przeskanuje tylko te foldery, które są obecne
+w obu porównywanych folderach.
+
+ #Porównaj zawartość#
+   Porównanie zawartości plików. Ta opcja zostanie zignorowana, gdy porównane
+będą panele wtyczek, jeżeli nie zawierają rzeczywistych plików.
+
+ #Jako tekst#
+   Tekstowy tryb porównywania plików. Pliki zostaną porównane linia po linii,
+biorąc pod uwagę ustawienia porównywania tekstu. Jeżeli ta opcja jest wyłączona,
+pliki zostaną porównane jako binarne (bajt po bajcie).
+
+   Tekstowy tryb porównywania jest automatycznie wyłączany dla plików:
+
+   1. Jeśli ich rozmiar przekracza maksymalny dopuszczalny rozmiar
+   2. Jeśli zawierają znaki z kodem 0
+
+ ~Zawartość~@Contents@
+
+
+@CompareFolders
+$ #VisualCompare: Porównanie folderów#
+
+ Skróty klawiszowe:
+
+ #Enter#       Porównaj aktualne pliki
+ #Shift-Enter# Porównaj w programie zewnętrznym
+
+ #Ctrl-PgUp#   Wyjdź z bieżącego folderu
+ #Ctrl-\#      Wyjdź do najwyższego folderu
+
+ #F2#          Menu poleceń
+ #F9#          Menu ustawień
+
+ #F3#          Podgląd bieżącego pliku
+ #F4#          Edycja bieżącego pliku
+
+ #F5#          Kopiuj
+ #F6#          Przenieś lub zmień nazwę
+ #F8#          Usuń (bez możliwości cofnięcia)
+
+ ^<wrap>Wybierz stronę za pomocą klawiszy strzałek w lewo lub w prawo. Jeżeli aktywny jest cały wiersz,
+wtyczka poprosi o wskazanie strony, na której ma zostać wykonana operacja. Działanie zostanie przeprowadzone
+na zaznaczonych elementach po wybranej stronie lub (jeśli nic nie zostało zaznaczone) na bieżącym elemencie.
+
+ ^<wrap>W przypadku funkcji spod klawiszy F5 i F6 domyślnie sugerowana jest ścieżka do przeciwległego panelu.
+Aby pracować w tym samym folderze, wystarczy wpisać nazwę pliku; można również podać ścieżkę docelową.
+Jeżeli ścieżka zostanie zakończona znakiem odwrotnego ukośnika (\), zostanie zachowana oryginalna nazwa pliku.
+Zastępowanie oraz usuwanie plików wymagają potwierdzenia. Naciśnięcie ESC anuluje bieżącą operację i przerywa
+przetwarzanie pozostałych elementów; operacje już wykonane pozostają w mocy.
+
+ ^<wrap>Funkcja ta działa w odniesieniu do standardowych folderów w systemie plików. Scalanie istniejących
+folderów nie jest obsługiwane.
+
+ #Ctrl-C#      Porównaj zawartość wybranych plików
+ #Ctrl-Ins#    Skopiuj listę wybranych plików do schowka
+
+ #Ctrl-PgDn#   ^<wrap>Przejście do bieżącego pliku. Pliki wybrane w oknie porównania zostaną podświetlone w panelach plików
+ #Ctrl-P#      ^<wrap>Umieść wybrane pliki w panelu tymczasowym
+
+ Podświetlenie:
+
+ #Ins#         Wybierz bieżący plik
+ #Ctrl+<Sz+>#  Zaznacz wszystkie pliki
+ #Ctrl+<Sz->#  Odznacz wszystkie pliki
+ #Ctrl+<Sz*>#  Odwrócenie wyboru wszystkich plików
+ #Alt+<Sz+>#   Zaznacz wszystkie pliki tego samego koloru
+ #Alt+<Sz->#   Odznacz wszystkie pliki tego samego koloru
+
+ Elementy sterujące:
+
+ #Ctrl-U#      Rozwinięcie drzewa folderów do płaskiej listy
+
+ #Ctrl-=#      Pokaż/ukryj pasujące pliki
+ #Ctrl--#      Pokaż/ukryj pliki różniące się
+ #Ctrl-[#      Pokaż/ukryj niesparowane pliki po lewej
+ #Ctrl-]#      Pokaż/ukryj niesparowane pliki po prawej
+
+ #Ctrl-1#      Pokaż podsumowanie wg folderów
+ #Ctrl-2#      Pokaż rozmiar plików
+ #Ctrl-3#      Pokaż datę/czas zmiany
+ #Ctrl-4#      Pokaż atrybuty
+ #Ctrl-5#      Pokaż właściwości folderów
+
+ #Ctrl-M#      Maksymalizuj okno porównania w Farze
+
+ Sortowanie:
+
+ #Ctrl-F3#     Wg nazwy
+ #Ctrl-F4#     Wg rozszerzenia
+ #Ctrl-F5#     Wg czasu modyfikacji
+ #Ctrl-F6#     Wg rozmiaru
+ #Ctrl-F7#     Pliki różniące się wyświetlaj na początku listy
+ #Ctrl-F12#    Menu sortowania
+
+ W oknie porównania działa filtrowanie wyników. Domyślnie wprowadzony tekst
+wyszukiwany jest na początku nazwy. Aby filtrować nazwę wg znaków znajdujących
+się w środku nazwy, należy wpisać najpierw symbol "*".
+
+ ~Zawartość~@Contents@
+
+@CompareTexts
+$ #VisualCompare: Porównanie tekstów#
+
+ Skróty klawiszowe:
+
+ #Alt-Dół#     Przejdź do następnej linii z różnicą
+ #Alt-Góra#    Przejdź do poprzedniej linii z różnicą
+ #Alt-Home#    Przejdź do pierwszej różnicy w pliku
+ #Alt-End#     Przejdź do ostatniej różnicy w pliku
+ #Alt-Lewo#    Przejdź do poprzedniej różnicy w tej samej linii
+ #Alt-Prawo#   Przejdź do następnej różnicy w tej samej linii
+
+ #F2#          Menu poleceń
+ #F9#          Menu opcji
+
+ #F3#          Podgląd bieżącego pliku
+ #F4#          Edycja bieżącego pliku
+ #F8#          Zmiana strony kodowej
+
+ Kontrola wyświetlania:
+
+ #Ctrl-1#      Pokaż numery linii
+ #Ctrl-2#      Pokaż bieżącą linię na dole okna
+ #Ctrl-3#      Pokaż różnice w linii
+ #Ctrl-4#      Pokaż spacje i tabulatory
+
+ Poruszanie się po tekście:
+
+   Analogicznie do ~edytora tekstowego~@:Editor@
+
+ Operacje na blokach:
+
+ #Shift+Strzałki#    ^<wrap>Wybór bloku. Zaznaczenie za pomocą myszki działa w ten sam sposób.
+
+ #Podwójne klikn.#   Zaznacz słowo.
+ #lewym klaw. myszki#
+
+ #Ctrl-A#            ^<wrap>Zaznacz cały tekst. Tę samą czynność można wykonać dwukrotnie klikając kolumnę z numerami wierszy.
+
+ #Ctrl-Ins#, #Ctrl-C#  Skopiowanie bloku do schowka.
+
+ ~Zawartość~@Contents@
+
+@Options
+$ #VisualCompare: Okno konfiguracyjne#
+
+ #Automatycznie przewiń do pierwszej różnicy#
+   Podczas otwierania okna ~porównywania tekstów~@CompareTexts@ kursor
+automatycznie ustawi się na pierwszej znalezionej różnicy (jeżeli istnieje).
+
+ #Wielkość tabulatora#
+   Rozmiar tabulatora w plikach tekstowych. Może przyjmować wartości od 1 do 9.
+   Domyślna wartość to 8.
+
+ #Maksymalna wielkość tekstu#
+   Przy porównaniu plików w trybie tekstowym, pliki, których rozmiar przekroczy
+tę wielkość, zostaną porównane jako binarne (bajt po bajcie).
+
+ ~Zawartość~@Contents@
+
+@About
+$ #O autorze#
+
+ #VisualCompare# - Wizualne porównywanie plików i folderów
+
+ Najnowsze wersje i źródła:
+ ~http://code.google.com/p/far-plugins~@http://code.google.com/p/far-plugins@
+
+ (c) 2010, Maksym Rusow
+ ~Max.Rusov@@gmail.com~@mailto:Max.Rusov@@gmail.com@
