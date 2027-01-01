@@ -69,6 +69,7 @@ interface
       FHeadWidth1     :Integer;
       FHeadWidth2     :Integer;
       FNeedSetCursor  :Boolean;
+      FMovingToBlock  :Boolean;
 
       FDrawBuf        :TDrawBufEx;
 
@@ -518,7 +519,7 @@ interface
 
   procedure TTextsDlg.GridPosChange(ASender :TFarGrid);
   begin
-    if ASender = GetCurGrid then begin
+    if not FMovingToBlock and (ASender = GetCurGrid) then begin
       SyncGrids(TFarEdit(ASender));
 //    if optShowCurrentRows then
 //      FRowDiff.Redraw;
@@ -621,16 +622,17 @@ interface
     vActive :Boolean;
   begin
     FDrawBuf.Clear;
+    { The cursor also needs a palette on the empty EOF row. }
+    FDrawBuf.SetPalette([AColor,
+      optTextActCursorColor, optTextPasCursorColor, ASender.SelColor,
+      optTextDiffStrColor1, optTextDiffStrColor2,
+      ChangeFG(AColor, optTextSpecColor)]);
+
     vEdit := TFarEdit(ASender);
     vVer := IntIf(ASender = FGrid1, 0, 1);
     if ARow < FDiff.DiffCount then begin
       vItem := FDiff[ARow];
       vRow := vItem.FRow[vVer];
-
-      FDrawBuf.SetPalette([AColor,
-        optTextActCursorColor, optTextPasCursorColor, ASender.SelColor,
-        optTextDiffStrColor1, optTextDiffStrColor2,
-        ChangeFG(AColor, optTextSpecColor)]);
 
       if vRow <> -1 then begin
         vPtr := FDiff.Text[vVer].PStrings[vRow];
@@ -772,6 +774,7 @@ interface
   var
     I, vRow, vMaxLen1, vMaxLen2, vNumLen, vMaxRow1, vMaxRow2 :Integer;
     vItem :PCmpTextRow;
+    vLastRow :TRowsPair;
 (*
     vOpt :TColOptions;
     vMaxLen, vMaxLen2, vMaxLen3, vMaxLen4 :Integer;
@@ -779,6 +782,23 @@ interface
     vMaxSize :Int64;
     vHasMask :Boolean;
 *)
+
+    function TextEndRow(ASide :Integer) :Integer;
+    var
+      vLine :PTString;
+    begin
+      Result := vLastRow[ASide];
+      if Result < 0 then begin
+        Result := 0;
+        Exit;
+      end;
+      { The parser keeps the line terminator on the preceding line.
+        A final CR or LF adds one empty line, even before alignment gaps. }
+      vLine := FDiff.Text[ASide].PStrings[FDiff[Result].FRow[ASide]];
+      if (Length(vLine^) > 0) and CharIsCRLF(vLine^[Length(vLine^)]) then
+        Inc(Result);
+    end;
+
   begin
 //  Trace('ReinitGrid...');
 (*
@@ -807,18 +827,23 @@ interface
 
     vMaxLen1 := 0; vMaxLen2 := 0;
     vMaxRow1 := 0; vMaxRow2 := 0;
+    vLastRow[0] := -1; vLastRow[1] := -1;
     for I := 0 to FDiff.DiffCount - 1 do begin
       vItem := FDiff[I];
 
       vRow := vItem.FRow[0];
       vMaxRow1 := IntMax(vMaxRow1, vRow + 1);
-      if vRow <> -1 then
+      if vRow <> -1 then begin
+        vLastRow[0] := I;
         vMaxLen1 := IntMax(vMaxLen1, Length( FDiff.Text[0].PStrings[vRow]^ ));
+      end;
 
       vRow := vItem.FRow[1];
       vMaxRow2 := IntMax(vMaxRow2, vRow + 1);
-      if vRow <> -1 then
+      if vRow <> -1 then begin
+        vLastRow[1] := I;
         vMaxLen2 := IntMax(vMaxLen2, Length( FDiff.Text[1].PStrings[vRow]^ ));
+      end;
     end;
 
     FMenuMaxWidth := vMaxLen1 + vMaxlen2 + 1;
@@ -848,6 +873,8 @@ interface
     FSelectedCount[1] := 0;  *)
     FGrid1.RowCount := FDiff.DiffCount + 1;
     FGrid2.RowCount := FDiff.DiffCount + 1;
+    FGrid1.TextEndRow := TextEndRow(0);
+    FGrid2.TextEndRow := TextEndRow(1);
 
 //  SendMsg(DM_ENABLEREDRAW, 0, 0);
     try
@@ -973,10 +1000,14 @@ interface
     vSave := FARAPI.SaveScreen(0, 0, -1, -1);
     try
       GEditorTopRow := GetNearestPresentRow(vSide, vGrid.DeltaY);
-      vRow := GetNearestPresentRow(vSide, vGrid.CurRow);
+      { A trailing empty line is not a stored diff row. }
+      if (vGrid.CurRow = vGrid.TextEndRow) and (GetItemAt(vGrid.CurRow)[vSide] = -1) then
+        vRow := FDiff.Text[vSide].Count
+      else
+        vRow := GetNearestPresentRow(vSide, vGrid.CurRow);
 
       vCol := 0;
-      if vRow > 0 then begin
+      if (vRow >= 0) and (vRow < FDiff.Text[vSide].Count) then begin
         vPStr := FDiff.Text[vSide].PStrings[vRow];
         vCol := CorrectPosByTabs(PTChar(vPStr^), Length(vPStr^), vGrid.EdtPos, optTabSize);
       end;
@@ -1093,14 +1124,17 @@ interface
       Exit;
     end;
 
-    { SyncGrids normally mirrors the column. After unequal replacements
-      the same block can start in a different column in each pane. }
+    { A block may be visible in just one pane. Keep each pane's scroll
+      position until its own target column has been checked. }
     SendMsg(DM_ENABLEREDRAW, 0, 0);
+    FMovingToBlock := True;
     try
       vGrid.ClearSelection;
-      vGrid.GotoEdtPos(ChrExpandTabsLen(vText[vSide], vStart[vSide], optTabSize), lmScroll);
-      vOther.GotoEdtPos(ChrExpandTabsLen(vText[1-vSide], vStart[1-vSide], optTabSize), lmScroll);
+      vOther.ClearSelection;
+      vGrid.GotoEdtPos(ChrExpandTabsLen(vText[vSide], vStart[vSide], optTabSize), lmSafe);
+      vOther.GotoEdtPos(ChrExpandTabsLen(vText[1-vSide], vStart[1-vSide], optTabSize), lmSafe);
     finally
+      FMovingToBlock := False;
       SendMsg(DM_ENABLEREDRAW, 1, 0);
     end;
   end;

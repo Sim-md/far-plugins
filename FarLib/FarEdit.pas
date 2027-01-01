@@ -35,6 +35,8 @@ interface
       cmPageDown,
       cmPageBeg,
       cmPageEnd,
+      cmFirstRow,
+      cmLastRow,
       cmTextBeg,
       cmTextEnd,
       cmHome,
@@ -93,6 +95,7 @@ interface
     private
       FEdtPos     :Integer;    { Позиция курсора в редактируемой колонке }
       FEdtDelta   :Integer;    { Смещение в редактируемой колонке }
+      FTextEndRow :Integer;    { Last logical line, or -1 to use the last grid row }
       FMargin     :Integer;
       FCursorOn   :Boolean;
       FShowCursor :Boolean;
@@ -113,6 +116,7 @@ interface
     public
       property EdtPos :Integer read FEdtPos;
       property EdtDelta :Integer read FEdtDelta;
+      property TextEndRow :Integer read FTextEndRow write FTextEndRow;
       property Margin :Integer read FMargin write FMargin;
       property ShowCursor :Boolean read FShowCursor write FShowCursor;
 
@@ -135,6 +139,7 @@ interface
   constructor TFarEdit.Create; {override;}
   begin
     inherited Create;
+    FTextEndRow := -1;
     FShowCursor := True;
     FShowCurrent := False;
   end;
@@ -214,10 +219,14 @@ interface
   var
     vWidth, vNewDelta :Integer;
   begin
-    vWidth := FWidth - FMargin;
-    if (FRowCount > FHeight) and not (goNoVScroller in FOptions) then
+    vWidth := ClientWidth - FMargin;
+    if (FRowCount > ClientHeight) and not (goNoVScroller in FOptions) then
       Dec(vWidth); { Есть скроллер }
+    if vWidth <= 0 then Exit;
+
     vNewDelta := RangeLimit(FEdtDelta, APos - vWidth + 1, APos);
+    if (AMode = lmCenter) or ((AMode = lmSafe) and (vNewDelta <> FEdtDelta)) then
+      vNewDelta := APos - (vWidth div 2);
     EdtScrollTo(vNewDelta);
   end;
 
@@ -420,8 +429,17 @@ interface
       cmPageDown    : LocDeltaY(+FHeight);
       cmPageBeg     : GotoLocation(FCurCol, FDeltaY, lmScroll);
       cmPageEnd     : GotoLocation(FCurCol, FDeltaY + FHeight - 1, lmScroll);
-      cmTextBeg     : GotoLocation(FCurCol, 0, lmScroll);
-      cmTextEnd     : GotoLocation(FCurCol, FRowCount - 1, lmScroll);
+      cmFirstRow    : GotoLocation(FCurCol, 0, lmScroll);
+      cmLastRow     : GotoLocation(FCurCol, FRowCount - 1, lmScroll);
+      cmTextBeg     : begin
+                        GotoLocation(FCurCol, 0, lmScroll);
+                        GotoEdtPos(0, lmScroll);
+                      end;
+      cmTextEnd     : begin
+                        GotoLocation(FCurCol, IntIf(FTextEndRow >= 0, FTextEndRow, FRowCount - 1), lmScroll);
+                        EdtScrollTo(0);
+                        LocGotoEnd;
+                      end;
       cmHome        : GotoEdtPos(0, lmScroll);
       cmEnd         : LocGotoEnd;
       cmWordLeft    : LocWordLeft;
@@ -451,9 +469,9 @@ interface
       KEY_RIGHT, KEY_NUMPAD6         : Result := cmRight;
       KEY_PGUP, KEY_NUMPAD9          : Result := cmPageUp;
       KEY_PGDN, KEY_NUMPAD3          : Result := cmPageDown;
-      KEY_CTRLPGUP, KEY_CTRLNUMPAD9,
+      KEY_CTRLPGUP, KEY_CTRLNUMPAD9  : Result := cmFirstRow;
       KEY_CTRLHOME, KEY_CTRLNUMPAD7  : Result := cmTextBeg;
-      KEY_CTRLPGDN, KEY_CTRLNUMPAD3,
+      KEY_CTRLPGDN, KEY_CTRLNUMPAD3  : Result := cmLastRow;
       KEY_CTRLEND, KEY_CTRLNUMPAD1   : Result := cmTextEnd;
       KEY_HOME, KEY_NUMPAD7          : Result := cmHome;
       KEY_END, KEY_NUMPAD1           : Result := cmEnd;
