@@ -120,8 +120,22 @@ interface
     end;
 
 
+ {$ifdef Far3}
+    PCompareViewer = ^TCompareViewer;
+    TCompareViewer = record
+      FileName :TString;
+      Offset :Int64;
+      Line :TString;
+      Column, ID :Integer;
+      Saved :TViewerSetPosition;
+    end;
+ {$endif Far3}
+
   var
     GEditorTopRow :Integer = -1;
+   {$ifdef Far3}
+    GCompareViewer :PCompareViewer = nil;
+   {$endif Far3}
 
   procedure ShowTextsDlg(ADiff :TTextDiff);
 
@@ -989,6 +1003,10 @@ interface
     vSave :THandle;
     vGrid :TFarEdit;
     vPStr :PTString;
+   {$ifdef Far3}
+    vViewer :TCompareViewer;
+    vPrevious :PCompareViewer;
+   {$endif Far3}
   begin
     vGrid := GetCurGrid;
     vSide := GetCurSide;
@@ -999,7 +1017,6 @@ interface
 //  SendMsg(DM_ShowDialog, 0, 0);
     vSave := FARAPI.SaveScreen(0, 0, -1, -1);
     try
-      GEditorTopRow := GetNearestPresentRow(vSide, vGrid.DeltaY);
       { A trailing empty line is not a stored diff row. }
       if (vGrid.CurRow = vGrid.TextEndRow) and (GetItemAt(vGrid.CurRow)[vSide] = -1) then
         vRow := FDiff.Text[vSide].Count
@@ -1007,16 +1024,35 @@ interface
         vRow := GetNearestPresentRow(vSide, vGrid.CurRow);
 
       vCol := 0;
+      vPStr := nil;
       if (vRow >= 0) and (vRow < FDiff.Text[vSide].Count) then begin
         vPStr := FDiff.Text[vSide].PStrings[vRow];
         vCol := CorrectPosByTabs(PTChar(vPStr^), Length(vPStr^), vGrid.EdtPos, optTabSize);
       end;
 
-      FarEditOrView(FDiff.Text[vSide].Name, AEdit, EF_ENABLE_F6, vRow + 1, vCol + 1);
-
       if AEdit then begin
+        GEditorTopRow := IntMax(0, GetNearestPresentRow(vSide, vGrid.DeltaY));
+        FarEditOrView(FDiff.Text[vSide].Name, True, EF_ENABLE_F6, vRow + 1, vCol + 1);
         FDiff.ReloadAndCompare;
         ReinitGrid;
+      end else begin
+       {$ifdef Far3}
+        vViewer.FileName := FarExpandFileNameEx(FDiff.Text[vSide].Name);
+        vViewer.Offset := FDiff.Text[vSide].LineOffset(vRow);
+        if vPStr <> nil then vViewer.Line := vPStr^;
+        vViewer.Column := vCol;
+        vViewer.ID := -1;
+        { Far sends the viewer events inside the modal Viewer call. }
+        vPrevious := GCompareViewer;
+        GCompareViewer := @vViewer;
+        try
+          FarEditOrView(vViewer.FileName, False, VF_ENABLE_F6 or VF_DISABLEHISTORY);
+        finally
+          GCompareViewer := vPrevious;
+        end;
+       {$else}
+        FarEditOrView(FDiff.Text[vSide].Name, False, VF_ENABLE_F6);
+       {$endif Far3}
       end;
 
     finally

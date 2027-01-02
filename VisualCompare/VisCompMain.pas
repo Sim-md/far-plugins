@@ -42,6 +42,9 @@ interface
       function Open(AFrom :Integer; AParam :TIntPtr) :THandle; override;
       function OpenCmdLine(AStr :PTChar) :THandle; override;
       function EditorEvent(AID :Integer; AEvent :Integer; AParam :Pointer) :Integer; override;
+     {$ifdef Far3}
+      function ViewerEvent(AID :Integer; AEvent :Integer; AParam :Pointer) :Integer; override;
+     {$endif Far3}
 
     private
       FPluginLock :Integer;
@@ -234,9 +237,64 @@ interface
   end;
 
 
+ {$ifdef Far3}
+  function ViewLeftPos(AColumn, AWidth :Integer) :Integer;
+  begin
+    Result := 0;
+    if (AWidth > 0) and (AColumn >= AWidth) then
+      Result := AColumn - AWidth div 2;
+  end;
+
+
+  function TVisCompPlug.ViewerEvent(AID :Integer; AEvent :Integer; AParam :Pointer) :Integer;
+  var
+    vInfo :TViewerInfo;
+    vPos :TViewerSetPosition;
+    vCol :Integer;
+  begin
+    Result := 0;
+    if GCompareViewer = nil then Exit;
+    with GCompareViewer^ do
+      case AEvent of
+        VE_READ:
+          begin
+            if ID <> -1 then Exit;
+            vInfo.StructSize := SizeOf(vInfo);
+            if FARAPI.ViewerControl(AID, VCTL_GETINFO, 0, @vInfo) = 0 then Exit;
+            if not StrEqual(FileName, ViewerControlString(VCTL_GETFILENAME)) then Exit;
+
+            { VF_DISABLEHISTORY skips the file list, but Far also caches
+              the viewer position separately when closing the file. }
+            ID := AID;
+            Saved.StructSize := SizeOf(Saved);
+            Saved.Flags := VSP_NOREDRAW;
+            Saved.StartPos := vInfo.FilePos;
+            Saved.LeftPos := vInfo.LeftPos;
+            vPos.StructSize := SizeOf(vPos);
+            vPos.Flags := 0;
+            vPos.StartPos := Offset;
+            vPos.LeftPos := 0;
+            if (vInfo.CurMode.ViewMode = VMT_TEXT) and (vInfo.CurMode.Flags and VMF_WRAP = 0)
+              and (Column > 0) and (vInfo.TabSize > 0) then begin
+              vCol := ChrExpandTabsLen(PTChar(Line), Column, vInfo.TabSize);
+              vPos.LeftPos := ViewLeftPos(vCol, vInfo.WindowSizeX);
+            end;
+            FARAPI.ViewerControl(AID, VCTL_SETPOSITION, 0, @vPos);
+          end;
+        VE_CLOSE:
+          if ID = AID then
+            FARAPI.ViewerControl(AID, VCTL_SETPOSITION, 0, @Saved);
+      end;
+  end;
+ {$endif Far3}
+
+
   function TVisCompPlug.EditorEvent(AID :Integer; AEvent :Integer; AParam :Pointer) :Integer; {override;}
   var
     vPos :TEditorSetPosition;
+   {$ifdef Far3}
+    vInfo :TEditorInfo;
+   {$endif Far3}
   begin
     Result := 0;
     case AEvent of
@@ -247,6 +305,11 @@ interface
          {$endif Far3}
           vPos.TopScreenLine := GEditorTopRow;
           vPos.CurLine := -1; vPos.CurPos := -1; vPos.CurTabPos := -1; vPos.LeftPos := -1; vPos.Overtype := -1;
+         {$ifdef Far3}
+          vInfo.StructSize := SizeOf(vInfo);
+          if FarEditorControl(ECTL_GETINFO, @vInfo) <> 0 then
+            vPos.LeftPos := ViewLeftPos(vInfo.CurTabPos, vInfo.WindowSizeX);
+         {$endif Far3}
           FarEditorControl(ECTL_SETPOSITION, @vPos);
           GEditorTopRow := -1;
         end;

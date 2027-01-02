@@ -60,6 +60,9 @@ interface
       constructor CreateEx(const AName :TString);
       constructor CreateStr(const AStr :TString; ADummy :Integer);
       procedure LoadFile(AForceFormat :TStrFileFormat);
+     {$ifdef Far3}
+      function LineOffset(ARow :Integer) :Int64;
+     {$endif Far3}
 
     private
       FName     :TString;
@@ -299,6 +302,52 @@ interface
 
     StrToText(vStr);
   end;
+
+
+ {$ifdef Far3}
+  function TText.LineOffset(ARow :Integer) :Int64;
+  var
+    vFile :THandle;
+    vBuf :array[0..16383] of Byte;
+    I, vSize, vStep, vChar :Integer;
+    vCR :Boolean;
+  begin
+    { Viewer positions are byte offsets. Count original line endings, even
+      for multibyte input that cannot be round-tripped through Unicode. }
+    Result := 0;
+    if ARow <= 0 then Exit;
+    vFile := CreateFile(PTChar(FName), GENERIC_READ, FILE_SHARE_READ or FILE_SHARE_WRITE,
+      nil, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, 0);
+    if vFile = INVALID_HANDLE_VALUE then Exit;
+    try
+      vStep := 1;
+      if FFormat = sffUnicode then vStep := 2;
+      vCR := False;
+      repeat
+        vSize := FileRead(vFile, vBuf, SizeOf(vBuf));
+        I := 0;
+        while I + vStep <= vSize do begin
+          vChar := vBuf[I];
+          if vStep = 2 then Inc(vChar, vBuf[I+1] shl 8);
+          if vCR and (vChar = 10) then
+            vCR := False
+          else begin
+            if ARow = 0 then begin
+              Inc(Result, I);
+              Exit;
+            end;
+            vCR := vChar = 13;
+            if vCR or (vChar = 10) then Dec(ARow);
+          end;
+          Inc(I, vStep);
+        end;
+        Inc(Result, I);
+      until vSize < SizeOf(vBuf);
+    finally
+      FileClose(vFile);
+    end;
+  end;
+ {$endif Far3}
 
 
   procedure TText.StrToText(const AStr :TString);

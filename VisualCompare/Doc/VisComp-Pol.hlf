@@ -174,8 +174,8 @@ $ #VisualCompare: Porównanie tekstów#
  #F2#          Menu poleceń
  #F9#          Menu opcji
 
- #F3#          Podgląd bieżącego pliku
- #F4#          Edycja bieżącego pliku
+ #F3#          Podgląd od bieżącego wiersza bez wpisu w historii
+ #F4#          Edycja od bieżącej pozycji kursora
  #F8#          Zmiana strony kodowej
 
  Kontrola wyświetlania:
