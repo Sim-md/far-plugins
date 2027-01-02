@@ -5,10 +5,10 @@ interface
 uses Windows, MixTypes, VisCompCtrl, VisCompFiles;
 
 function RunFileAction(Action :TMessages; Item :TCmpFileItem; Side :Integer;
-  var Changed :Boolean) :Boolean;
+  const DefaultDest :TString; var Changed :Boolean) :Boolean;
 
 implementation
-uses MixUtils, MixStrings, MixFormat, Far_API, FarCtrl;
+uses MixUtils, MixStrings, MixFormat, MixWinUtils, Far_API, FarCtrl;
 
 const
   ReparsePoint = $400;
@@ -135,9 +135,9 @@ begin
 end;
 
 function RunFileAction(Action :TMessages; Item :TCmpFileItem; Side :Integer;
-  var Changed :Boolean) :Boolean;
+  const DefaultDest :TString; var Changed :Boolean) :Boolean;
 var
-  Src, Dst, Other, Prompt :TString;
+  Src, Dst, Prompt :TString;
   Attr, TargetAttr, Flags, Err :DWORD;
   IsDir, Exists :Boolean;
   Question :TMessages;
@@ -166,8 +166,7 @@ begin
     end;
     Result := DeleteFileW(PWideChar(Src));
   end else begin
-    Other := Item.ParentGroup.GetFolder(1-Side);
-    if Other <> '' then Dst := AddFileName(Other, ExtractFileName(Src));
+    Dst := DefaultDest;
     Prompt := VisCompCtrl.GetMsgStr(strOpDest) + ': ' + ExtractFileName(Src);
     if not FarInputBox(VisCompCtrl.GetMsg(Action), PTChar(Prompt), Dst, FIB_BUTTONS or FIB_NOUSELASTHISTORY) then Exit;
     if (Dst = '') or (Length(Dst) >= 1023) then begin Warn(strOpUnsafe); Exit end;
@@ -187,6 +186,12 @@ begin
       Warn(strOpUnsafe); Exit;
     end;
     if Exists and not Confirm(Action, strOpReplace, Src + #10 + Dst) then Exit;
+    // An unpaired subdirectory has no opposite TCmpFolder path. Only
+    // create the suggested relative path after the user has confirmed it.
+    if not Exists and StrEqual(Dst, DefaultDest) and
+      not CreateFolders(ExtractFilePath(Dst, True)) then begin
+      Warn(strOpFailed); Exit;
+    end;
     Changed := True;
     if Action = strOpMove then begin
       Flags := MOVEFILE_COPY_ALLOWED;

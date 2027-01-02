@@ -30,6 +30,7 @@ interface
 
     VisCompCtrl,
     VisCompFiles,
+    VisCompNative,
     VisCompOpers,
     VisCompTextsDlg;
 
@@ -73,6 +74,7 @@ interface
     private
       FGrid           :TFarGrid;
 
+      FRestore        :TNativeAction;
       FComp           :TComparator;
       FItems          :TCmpFolder;
 
@@ -81,6 +83,8 @@ interface
       FFilter         :TMyFilter;
       FFilterMode     :Boolean;
       FFilterMask     :TString;
+      FFilterLabel    :TString;
+      FFilterOffset, FHeaderWidth :Integer;
       FFilterColumn   :Integer;
       FTotalCount     :Integer;
       FSelectedCount  :array[0..1] of Integer;
@@ -90,11 +94,18 @@ interface
 
 //    FCurSide        :Integer;
       FWholeLine      :Boolean;
+      FShiftMode      :(smIdle, smSelect, smClear);
+     {$ifdef Far3}
+      FSpaceSelect    :(spUnknown, spFilter, spSelect);
+     {$endif Far3}
 
       FResCmd         :Integer;
       FResLog         :Boolean;
       FResStr         :TString;
 
+     {$ifdef Far3}
+      function SpaceSelectsFiles :Boolean;
+     {$endif Far3}
       procedure GridCellClick(ASender :TFarGrid; ACol, ARow :Integer; AButton :Integer; ADouble :Boolean);
       procedure GridPosChange(ASender :TFarGrid);
       function GridGetDlgText(ASender :TFarGrid; ACol, ARow :Integer) :TString;
@@ -127,6 +138,10 @@ interface
       procedure ViewOrEditCurrent(AEdit :Boolean);
       procedure CompareSelectedContents;
 //    procedure DeleteSelected;  
+      procedure SaveView(State :TNativeAction);
+      procedure RestoreView(State :TNativeAction);
+      procedure BuiltInAction(Action :TMessages; Side :Integer; Items :TStringList;
+        State :TNativeAction);
       procedure FileAction(Action :TMessages);
       procedure MainMenu;
       procedure OptionsMenu;
@@ -138,7 +153,7 @@ interface
     end;
 
 
-  procedure ShowFilesDlg(AComp :TComparator);
+  procedure ShowFilesDlg(AComp :TComparator; State :TNativeAction = nil);
 
 {******************************************************************************}
 {******************************} implementation {******************************}
@@ -260,7 +275,7 @@ interface
     IdHead1  = 2;
     IdHead2  = 3;
     IdList   = 4;
-    IdStatus = 5;
+    IdFilter = 5;
 
 
   constructor TFilesDlg.Create; {override;}
@@ -292,11 +307,12 @@ interface
     FHeight := DY;
     FDialog := CreateDialog(
       [
-        NewItemApi(DI_DoubleBox,   2, 1, DX - 4, DY - 2, 0, ''),
+        NewItemApi(DI_DoubleBox,   2, 1, DX - 4, DY - 2, DIF_SHOWAMPERSAND, ''),
         NewItemApi(DI_Text,        DX-7, 1, 3, 1, 0, cNormalIcon),
         NewItemApi(DI_Text,        3, 2, DX div 2, 1, DIF_SHOWAMPERSAND, '...'),
         NewItemApi(DI_Text,        DX div 2 + 1, 2, DX - 6, 1, DIF_SHOWAMPERSAND, '...'),
-        NewItemApi(DI_USERCONTROL, 3, 3, DX - 6, DY - 4, 0, '' )
+        NewItemApi(DI_USERCONTROL, 3, 3, DX - 6, DY - 4, 0, '' ),
+        NewItemApi(DI_Text,        3, 1, 3, 1, DIF_HIDDEN or DIF_SHOWAMPERSAND, '')
       ],
       @FItemCount
     );
@@ -317,7 +333,8 @@ interface
   procedure TFilesDlg.InitDialog; {override;}
   begin
     SendMsg(DM_SETMOUSEEVENTNOTIFY, 1, 0);
-    ReinitGrid;
+    if FRestore = nil then ReinitGrid
+    else RestoreView(FRestore);
     InitColors;
   end;
 
@@ -337,7 +354,7 @@ interface
 
   procedure TFilesDlg.ResizeDialog;
   var
-    vWidth, vHeight :Integer;
+    vWidth, vHeight, vFilterX, vMiddle, vRightStart :Integer;
     vRect, vRect1 :TSmallRect;
     vSize :TSize;
   begin
@@ -383,11 +400,27 @@ interface
     SendMsg(DM_SETITEMPOSITION, IdList, @vRect1);
     FGrid.UpdateSize(vRect1.Left, vRect1.Top, vRect1.Right - vRect1.Left + 1, vRect1.Bottom - vRect1.Top + 1);
 
-    vRect1 := SRect(vRect.Left, vRect.Top, vRect.Left + (vRect.Right - vRect.Left) div 2 - 1, 2);
+    vMiddle := vRect.Left + (vRect.Right - vRect.Left) div 2;
+    vRightStart := vMiddle + 1;
+    if FFilterMode then begin
+      // In a maximized dialog the frame is hidden. Put the filter between
+      // the two paths without covering either name or taking a file row.
+      if optMaximized then begin
+        vFilterX := (vWidth - Length(FFilterLabel)) div 2;
+        vMiddle := vFilterX;
+        vRightStart := vFilterX + Length(FFilterLabel);
+      end else
+        vFilterX := (vWidth - FHeaderWidth) div 2 + FFilterOffset;
+      vRect1 := SBounds(vFilterX, IntIf(optMaximized, 0, 1), Length(FFilterLabel)-1, 0);
+      SendMsg(DM_SETITEMPOSITION, IdFilter, @vRect1);
+      SetText(IdFilter, FFilterLabel);
+    end;
+    SendMsg(DM_SHOWITEM, IdFilter, IntIf(FFilterMode, 1, 0));
+    vRect1 := SRect(vRect.Left, vRect.Top, vMiddle - 1, 2);
     SendMsg(DM_SETITEMPOSITION, IdHead1, @vRect1);
     FHeadWidth1 := vRect1.Right - vRect1.Left;
 
-    vRect1 := SRect(vRect1.Right + 2, vRect.Top, vRect.Right, 2);
+    vRect1 := SRect(vRightStart, vRect.Top, vRect.Right, 2);
     if optMaximized then
       Dec(vRect1.Right, 3);
     SendMsg(DM_SETITEMPOSITION, IdHead2, @vRect1);
@@ -406,20 +439,47 @@ interface
 
   procedure TFilesDlg.UpdateHeader;
   var
-    vStr :TString;
+    vStr, vCount :TString;
+    vLimit :Integer;
+    vSize :TSize;
   begin
     vStr := GetMsgStr(strTitle);
+    FFilterLabel := '';
     if not FFilterMode then
-      vStr := Format('%s (%d)', [ vStr, FTotalCount ])
-    else
-      vStr := Format('%s [%s] (%d/%d)', [vStr, FFilterMask, FFilter.Count, FTotalCount ]);
-
-    if length(vStr)+2+6 > FMenuMaxWidth then
-      FMenuMaxWidth := length(vStr)+2+6;
-
+      vStr := Format('%s (%d)', [vStr, FTotalCount])
+    else begin
+      vSize := FarGetWindowSize;
+      vCount := Format(' (%d/%d)', [FFilter.Count, FTotalCount]);
+      // Leave room for the frame, the maximize button and the counter.
+      // Keep the most recently entered characters visible on narrow screens.
+      vLimit := vSize.CX - 24 - Length(vCount);
+      if optMaximized then vLimit := vSize.CX div 3 - 2
+      else if Length(vStr) + Length(FFilterMask) > vLimit then vStr := '';
+      vLimit := IntMax(4, vLimit - Length(vStr));
+      FFilterLabel := FFilterMask;
+      if Length(FFilterLabel) > vLimit then
+        FFilterLabel := '...' + Copy(FFilterLabel, Length(FFilterLabel)-vLimit+4, vLimit-3);
+      FFilterLabel := '[' + FFilterLabel + ']';
+      if vStr <> '' then vStr := vStr + ' ';
+      FFilterOffset := Length(vStr);
+      vStr := vStr + FFilterLabel + vCount;
+    end;
+    FHeaderWidth := Length(vStr);
+    FMenuMaxWidth := IntMax(FMenuMaxWidth, FHeaderWidth + 8);
     SetText(IdFrame, vStr);
   end;
 
+  function FilterColor(const Base :TFarColor) :TFarColor;
+  begin
+    Result := optFoundColor;
+    if IsUndefColor(Result) or (GetColorFG(Result) = GetColorBG(Result)) or
+      (GetColorBG(Result) = GetColorBG(Base)) then begin
+      if GetColorBG(Base) = clYellow then
+        Result := MakeColor(clWhite, clBlue)
+      else
+        Result := MakeColor(clBlack, clYellow);
+    end;
+  end;
 
   procedure TFilesDlg.UpdateTitles;
   var
@@ -499,6 +559,7 @@ interface
     vItem :TCmpFileItem;
     vTag, vVer :Integer;
     vColor :TFarColor;
+    vAtCursor :Boolean;
   begin
     if ARow < FFilter.Count then begin
       if (ARow = FGrid.CurRow) and FWholeLine then
@@ -536,8 +597,22 @@ interface
         vVer := (vTag and $00FF) - 1;
         vTag := (vTag and $FF00) shr 8;
 
-        if (ARow = FGrid.CurRow) and (GetCurSide = vVer) then
-          AColor := FGrid.SelColor;
+        vAtCursor := (ARow = FGrid.CurRow) and (FWholeLine or (GetCurSide = vVer));
+        if vAtCursor then AColor := FGrid.SelColor;
+
+        // Use the file comparison result across all marked cells. Keep custom
+        // selection colors and let GridPaintCell overlay the filter match.
+        if vRec.FSel and (1 shl vVer) <> 0 then begin
+          if not vAtCursor then AColor := optSelColor;
+          if EqualColor(optSelColor, MakeColor(clWhite, clMarkedBackground))
+            and (vItem.GetResume = crDiff) then begin
+            if not vAtCursor then
+              AColor := MakeColor(clWhite, clMarkedDiffBackground)
+            else if IsUndefColor(optCurColor) and (GetColorBG(AColor) = clBlack) then
+              AColor := MakeColor(clRed, clBlack);
+          end;
+          Exit;
+        end;
 
         vColor := UndefColor;
         if vItem.BothAttr(faPresent) then begin
@@ -600,9 +675,6 @@ interface
             vColor := optOrphanColor;
         end;
 
-        if (vRec.FSel and (1 shl vVer) <> 0) and not EqualColor(AColor, FGrid.SelColor) then
-          AColor := optSelColor;
-
         if not EqualColor(vColor, UndefColor) then
           AColor := MakeColor(GetColorFG(vColor), GetColorBG(AColor));
       end;
@@ -638,7 +710,7 @@ interface
     begin
       if (ALen > 0) (*and (FGrid.Column[ACol].Tag = FFilterColumn)*) then
         { Выделение части строки, совпадающей с фильтром... }
-        FGrid.DrawChrEx(X, Y, PTChar(AStr), AWidth, APos, ALen, AColor, ChangeFG(AColor, optFoundColor))
+        FGrid.DrawChrEx(X, Y, PTChar(AStr), AWidth, APos, ALen, AColor, FilterColor(AColor))
       else
         FGrid.DrawChr(X, Y, PTChar(AStr), AWidth, AColor);
       Inc(X, Length(AStr)); Dec(AWidth, Length(AStr));
@@ -921,6 +993,7 @@ interface
         if Width <> 0 then
           Inc(FMenuMaxWidth, Width + IntIf(coNoVertLine in Options, 0, 1) );
 
+    FShiftMode := smIdle;
     FSelectedCount[0] := 0;
     FSelectedCount[1] := 0;
     FGrid.RowCount := FFilter.Count;
@@ -1029,15 +1102,116 @@ interface
 
  {-----------------------------------------------------------------------------}
 
+  procedure TFilesDlg.SaveView(State :TNativeAction);
+  var
+    Folder :TCmpFolder;
+    I, Side :Integer;
+    Rec :PFilterRec;
+  begin
+    State.Roots[0] := FComp.Results.Folder1;
+    State.Roots[1] := FComp.Results.Folder2;
+    State.Row := FGrid.CurRow;
+    State.Col := FGrid.CurCol;
+    State.Top := FGrid.DeltaY;
+    State.Cursor := RelativeName(GetCurrentItem);
+    State.Mask := FFilterMask;
+    State.FilterColumn := FFilterColumn;
+    State.Unfold := FUnfold;
+    State.WholeLine := FWholeLine;
+    Folder := FItems;
+    while Folder.ParentItem <> nil do begin
+      State.Parents.Add(Folder.ParentItem.Name);
+      Folder := Folder.ParentItem.ParentGroup;
+    end;
+    for I := 0 to FFilter.Count-1 do begin
+      Rec := FFilter.PItems[I];
+      if (Rec.FItem <> nil) and (Rec.FSel <> 0) then
+        for Side := 0 to 1 do
+          if (Rec.FSel and (1 shl Side)) <> 0 then
+            State.Marks[Side].Add(RelativeName(Rec.FItem));
+    end;
+  end;
+
+  procedure TFilesDlg.RestoreView(State :TNativeAction);
+  var
+    I, Side, Index, Target :Integer;
+    Rec :PFilterRec;
+    Path :TString;
+  begin
+    FUnfold := State.Unfold;
+    FWholeLine := State.WholeLine;
+    FFilterMask := State.Mask;
+    FFilterMode := FFilterMask <> '';
+    FFilterColumn := State.FilterColumn;
+    for I := State.Parents.Count-1 downto 0 do begin
+      if not FItems.FindKey(Pointer(State.Parents[I]), 0, [foBinary], Index) then Break;
+      if TCmpFileItem(FItems[Index]).Subs = nil then Break;
+      FItems := TCmpFileItem(FItems[Index]).Subs;
+    end;
+    ReinitGrid;
+    if FFilter.Count = 0 then Exit;
+    Target := State.Row;
+    if Target >= FFilter.Count then Target := FFilter.Count-1;
+    for I := 0 to FFilter.Count-1 do begin
+      Rec := FFilter.PItems[I];
+      if Rec.FItem = nil then Continue;
+      Path := RelativeName(Rec.FItem);
+      if StrEqual(Path, State.Cursor) then Target := I;
+      for Side := 0 to 1 do
+        if ((Rec.FItem.Attr[Side] and faPresent) <> 0) and
+          (State.Marks[Side].IndexOf(Path) >= 0) then begin
+          Rec.FSel := Rec.FSel or (1 shl Side);
+          Inc(FSelectedCount[Side]);
+        end;
+    end;
+    FGrid.ScrollTo(0, State.Top);
+    FGrid.GotoLocation(State.Col, Target, lmSafe);
+    UpdateFooter;
+  end;
+
+  procedure TFilesDlg.BuiltInAction(Action :TMessages; Side :Integer;
+    Items :TStringList; State :TNativeAction);
+  var
+    I :Integer;
+    Item :TCmpFileItem;
+    Destination :TString;
+    Changed, Completed :Boolean;
+  begin
+    Changed := False;
+    Completed := False;
+    try
+      for I := 0 to Items.Count-1 do begin
+        Item := Items.Objects[I] as TCmpFileItem;
+        Destination := AddFileName(State.Roots[1-Side], RemoveBackSlash(RelativeName(Item)));
+        if not RunFileAction(Action, Item, Side, Destination, Changed) then Break;
+        Completed := True;
+      end;
+    finally
+      // A later cancellation does not undo earlier items. Do not use any
+      // item pointers after Rescan, including those in the selection list.
+      if Changed then begin
+        SendMsg(DM_ENABLEREDRAW, 0, 0);
+        try
+          Items.Clear;
+          FComp.Rescan;
+          FItems := FComp.Results;
+          UpdateFolderDidgets(FItems);
+          if Completed then State.ClearMarks;
+          RestoreView(State);
+        finally
+          SendMsg(DM_ENABLEREDRAW, 1, 0);
+        end;
+        FARAPI.Control(PANEL_ACTIVE, FCTL_UPDATEPANEL, 1, nil);
+        FARAPI.Control(PANEL_PASSIVE, FCTL_UPDATEPANEL, 1, nil);
+      end;
+    end;
+  end;
+
   procedure TFilesDlg.FileAction(Action :TMessages);
   var
-    Side, I, Row :Integer;
+    Side :Integer;
     Items :TStringList;
-    Changed :Boolean;
-    Item :TCmpFileItem;
-    Folder :TCmpFolder;
-    Parents :TStringList;
-    Index :Integer;
+    State :TNativeAction;
   begin
     if not FComp.LocalFolders then begin
       ShowMessage(GetMsgStr(Action), GetMsgStr(strOpLocal));
@@ -1051,56 +1225,32 @@ interface
       if (Side < 0) or (Side > 1) then Exit;
     end;
     Items := TStringList.Create;
-    Changed := False;
-    Row := FGrid.CurRow;
+    State := nil;
     try
       // Never substitute the cursor for a selection on the other side.
       if FSelectedCount[0] + FSelectedCount[1] > 0 then
-        GetSelected(Items, Side, False)
-      else
-        GetSelectedOrCurrent(Items, Side, False);
+        GetSelected(Items, Side, True)
+      else if not FUnfold or ((GetCurrentItem <> nil) and
+        ((GetCurrentItem.Attr[Side] and faDirectory) = 0)) then
+        // In the flat view directory rows are headings, not selected trees.
+        GetSelectedOrCurrent(Items, Side, True);
       if Items.Count = 0 then begin
         ShowMessage(GetMsgStr(Action), GetMsgStr(strOpMissing));
         Exit;
       end;
-      for I := 0 to Items.Count - 1 do begin
-        Item := Items.Objects[I] as TCmpFileItem;
-        if not RunFileAction(Action, Item, Side, Changed) then Break;
+      State := TNativeAction.Create;
+      SaveView(State);
+      // Choose once. A rejected, cancelled or partially completed Far
+      // command must never be retried through the built-in implementation.
+      if not LuaMacroAvailable then
+        BuiltInAction(Action, Side, Items, State)
+      else if State.Start(Action, Side, Items) then begin
+        State := nil; // owned by PendingAction until Far returns
+        SendMsg(DM_CLOSE, -1, 0);
       end;
     finally
-      FreeObj(Items);
-      if Changed then begin
-        SendMsg(DM_ENABLEREDRAW, 0, 0);
-        try
-          // The rescan replaces all item pointers. Restore the open path by name.
-          Parents := TStringList.Create;
-          try
-            Folder := FItems;
-            while Folder.ParentItem <> nil do begin
-              Parents.Add(Folder.ParentItem.Name);
-              Folder := Folder.ParentItem.ParentGroup;
-            end;
-            FComp.Rescan;
-            FItems := FComp.Results;
-            UpdateFolderDidgets(FItems);
-            for I := Parents.Count - 1 downto 0 do begin
-              if not FItems.FindKey(Pointer(Parents[I]), 0, [foBinary], Index) then Break;
-              Item := FItems[Index];
-              if Item.Subs = nil then Break;
-              FItems := Item.Subs;
-            end;
-          finally
-            FreeObj(Parents);
-          end;
-          ReinitGrid;
-          if Row >= FFilter.Count then Row := FFilter.Count - 1;
-          if Row >= 0 then SetCurrent(Row, lmSafe);
-        finally
-          SendMsg(DM_ENABLEREDRAW, 1, 0);
-        end;
-        FARAPI.Control(PANEL_ACTIVE, FCTL_UPDATEPANEL, 1, nil);
-        FARAPI.Control(PANEL_PASSIVE, FCTL_UPDATEPANEL, 1, nil);
-      end;
+      State.Free;
+      Items.Free;
     end;
   end;
 
@@ -1284,7 +1434,7 @@ interface
           5: ColorDlg('', optOrphanColor, vBkColor);
           6: ColorDlg('', optNewerColor, vBkColor);
           7: ColorDlg('', optOlderColor, vBkColor);
-          8: ColorDlg('', optFoundColor, vBkColor);
+          8: ColorDlg('', optFoundColor);
           9: ColorDlg('', optHeadColor);
          10: {};
          11: RestoreDefFilesColor;
@@ -1723,6 +1873,36 @@ interface
 
  {-----------------------------------------------------------------------------}
 
+ {$ifdef Far3}
+  function TFilesDlg.SpaceSelectsFiles :Boolean;
+  const
+    { Look up the loaded Shell binding once per dialog. Never execute
+      a panel macro here: it would change the underlying Far panel. }
+    CheckBinding =
+      'if not (mf and mf.GetMacroCopy) then return 0 end ' +
+      'local function has(s,w) return (" "..s:lower().." "):find("%s"..w.."%s") end ' +
+      'local i=1 while true do ' +
+      'local m=mf.GetMacroCopy(i) if not m then return 0 end ' +
+      'if not m.disabled and m.area and m.key and ' +
+      '(m.description=="Panel: Use Space to select files" or ' +
+      '(m.FileName or ""):lower():match("[^/\\]+$")=="panel.spacetoselect.lua") ' +
+      'and has(m.area,"shell") and has(m.key,"space") then return 1 end ' +
+      'i=i+1 end';
+  var
+    vCount :Integer;
+    vValues :PFarMacroValueArray;
+  begin
+    if FSpaceSelect = spUnknown then begin
+      FSpaceSelect := spFilter;
+      if FarExecMacroEx(CheckBinding, [], vCount, vValues) then
+        if FarValuesToInt(vValues, vCount, 0, 0) = 1 then
+          FSpaceSelect := spSelect;
+    end;
+    Result := FSpaceSelect = spSelect;
+  end;
+ {$endif Far3}
+
+
   function TFilesDlg.KeyDown(AID :Integer; AKey :Integer) :Boolean; {override;}
 
     procedure LocFoldUnfold;
@@ -1748,6 +1928,13 @@ interface
     end;
 
 
+    function LocSelectable(ARec :PFilterRec; AVer :Integer) :Boolean;
+    begin
+      Result := (ARec.FItem <> nil) and (faPresent and ARec.FItem.Attr[AVer] <> 0)
+        and not (FUnfold and (faDirectory and ARec.FItem.Attr[AVer] <> 0));
+    end;
+
+
     procedure LocSetCheck(AIndex, AVer :Integer; ASetOn :Integer);
     var
       vMask :Integer;
@@ -1756,11 +1943,7 @@ interface
     begin
       vMask := 1 shl AVer;
       vRec := FFilter.PItems[AIndex];
-      if (vRec.FItem <> nil) and (faPresent and vRec.FItem.Attr[AVer] <> 0) then begin
-
-        if FUnfold and (faDirectory and vRec.FItem.Attr[AVer] <> 0) then
-          Exit;
-
+      if LocSelectable(vRec, AVer) then begin
         vOldOn := vRec.FSel and vMask <> 0;
         if ASetOn = -1 then
           ASetOn := IntIf(vOldOn, 0, 1);
@@ -1782,6 +1965,54 @@ interface
         LocSetCheck(AIndex, 0, ASetOn);
       if (AVer = 1) or (AVer = -1) then
         LocSetCheck(AIndex, 1, ASetOn);
+    end;
+
+
+    function LocShiftSelect :Boolean;
+    var
+      vRow, vSide, vStep, vCount, vMask, I :Integer;
+      vRec :PFilterRec;
+    begin
+      Result := False;
+      case AKey of
+        KEY_SHIFTUP, KEY_SHIFTNUMPAD8:     vCount := -1;
+        KEY_SHIFTDOWN, KEY_SHIFTNUMPAD2:   vCount := 1;
+        KEY_SHIFTPGUP, KEY_SHIFTNUMPAD9:   vCount := -IntMax(1, FGrid.ClientHeight - 1);
+        KEY_SHIFTPGDN, KEY_SHIFTNUMPAD3:   vCount := IntMax(1, FGrid.ClientHeight - 1);
+        KEY_SHIFTHOME, KEY_SHIFTNUMPAD7:   vCount := -FGrid.RowCount;
+        KEY_SHIFTEND, KEY_SHIFTNUMPAD1:    vCount := FGrid.RowCount;
+      else
+        Exit;
+      end;
+
+      Result := True;
+      vRow := FGrid.CurRow;
+      if (vRow < 0) or (vRow >= FGrid.RowCount) then Exit;
+      vSide := GetCurSide;
+      vStep := IntIf(vCount < 0, -1, 1);
+      { As in Far, mark the row being left. The first selectable row
+        determines the operation for the duration of the Shift press. }
+      while vCount <> 0 do begin
+        if FShiftMode = smIdle then begin
+          vRec := FFilter.PItems[vRow];
+          vMask := 0;
+          for I := 0 to 1 do
+            if ((vSide = -1) or (vSide = I)) and LocSelectable(vRec, I) then
+              vMask := vMask or (1 shl I);
+          if vMask <> 0 then
+            if vRec.FSel and vMask = vMask then
+              FShiftMode := smClear
+            else
+              FShiftMode := smSelect;
+        end;
+        if FShiftMode <> smIdle then
+          LocSetCheckEx(vRow, vSide, Ord(FShiftMode = smSelect));
+        if (vRow + vStep < 0) or (vRow + vStep >= FGrid.RowCount) then Break;
+        Inc(vRow, vStep);
+        Dec(vCount, vStep);
+      end;
+      SetCurrent(vRow, lmScroll);
+      SendMsg(DM_REDRAW, 0, 0);
     end;
 
 
@@ -1837,6 +2068,8 @@ interface
 
   begin
     Result := True;
+    if LocShiftSelect then Exit;
+    FShiftMode := smIdle;
     case AKey of
       KEY_ENTER:
         SelectCurrent(1);
@@ -1904,6 +2137,13 @@ interface
       { Выделение }
       KEY_INS:
         LocSelectCurrent;
+     {$ifdef Far3}
+      KEY_SPACE:
+        if (FFilterMask = '') and SpaceSelectsFiles then
+          LocSelectCurrent
+        else
+          LocSetFilter(FFilterMask + ' ');
+     {$endif Far3}
       KEY_CTRLADD:
         LocSelectAll(0, 1);
       KEY_CTRLSUBTRACT:
@@ -2000,6 +2240,17 @@ interface
   begin
     Result := 1;
     case Msg of
+     {$ifdef Far3}
+      DN_INPUT:
+        begin
+          with INPUT_RECORD(Pointer(Param2)^) do
+            if ((EventType = KEY_EVENT) and (Event.KeyEvent.dwControlKeyState and SHIFT_PRESSED = 0))
+              or ((EventType = _MOUSE_EVENT) and (Event.MouseEvent.dwButtonState <> 0)) then
+              FShiftMode := smIdle;
+          Result := inherited DialogHandler(Msg, Param1, Param2);
+        end;
+     {$endif Far3}
+
       DN_CTLCOLORDIALOG:
        {$ifdef Far3}
         PFarColor(Param2)^ := FGrid.NormColor;
@@ -2009,7 +2260,9 @@ interface
 
       DN_CTLCOLORDLGITEM:
        {$ifdef Far3}
-        if Param1 in [IdHead1, IdHead2] then
+        if Param1 = IdFilter then
+          CtrlPalette([FilterColor(ColorIf(optMaximized, optHeadColor, FGrid.NormColor))], PFarDialogItemColors(Param2)^)
+        else if Param1 in [IdHead1, IdHead2] then
           CtrlPalette([optHeadColor], PFarDialogItemColors(Param2)^)
         else
        {$endif Far3}
@@ -2050,7 +2303,11 @@ interface
   procedure GotoPanel(Another :Boolean);
   begin
     if Another then
+     {$ifdef Far3}
+      FARAPI.Control(PANEL_PASSIVE, FCTL_SETACTIVEPANEL, 0, nil);
+     {$else}
       FarPostMacro('Tab');
+     {$endif Far3}
   end;
 
 
@@ -2069,7 +2326,7 @@ interface
   end;
 
 
-  procedure ShowFilesDlg(AComp :TComparator);
+  procedure ShowFilesDlg(AComp :TComparator; State :TNativeAction);
   var
     vDlg :TFilesDlg;
     vFinish :Boolean;
@@ -2078,6 +2335,7 @@ interface
     try
       UpdateFolderDidgets(AComp.Results);
       vDlg.FComp := AComp;
+      vDlg.FRestore := State;
       vDlg.FItems := AComp.Results;
 
       vFinish := False;

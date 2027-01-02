@@ -44,6 +44,7 @@ exports
   ProcessEditorEventW,
  {$ifdef Far3}
   ProcessViewerEventW,
+  ProcessDialogEventW,
  {$endif Far3}
   ConfigureW,
   ExitFARW,

@@ -1,4 +1,4 @@
-# VisualCompare 1.26 for Far Manager 3
+# VisualCompare 1.27 for Far Manager 3
 
 Build ARM64 as described in [README-ARM64.md](README-ARM64.md).
 For Intel targets use a Free Pascal 3.3.1 compiler with matching Windows RTL
@@ -23,3 +23,8 @@ Install `VisComp.dll`, all three `Doc/*.lng` files and both `Doc/*.hlf` files
 together in `Plugins/VisComp`. Choose the package matching the Far executable.
 The interface supports English, Polish and Russian. Help is available in
 Polish and Russian.
+
+With LuaMacro installed, VisualCompare uses Far's native F5, F6 and F8
+commands. No user macro or extra script is needed. Without LuaMacro the
+plugin uses its built-in dialogs for each item. Built-in deletion is
+permanent and requires confirmation.

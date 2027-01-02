@@ -97,20 +97,21 @@ $ #VisualCompare: Porównanie folderów#
 
  #F5#          Kopiuj
  #F6#          Przenieś lub zmień nazwę
- #F8#          Usuń (bez możliwości cofnięcia)
+ #F8#          Usuń
 
  ^<wrap>Wybierz stronę za pomocą klawiszy strzałek w lewo lub w prawo. Jeżeli aktywny jest cały wiersz,
 wtyczka poprosi o wskazanie strony, na której ma zostać wykonana operacja. Działanie zostanie przeprowadzone
 na zaznaczonych elementach po wybranej stronie lub (jeśli nic nie zostało zaznaczone) na bieżącym elemencie.
 
- ^<wrap>W przypadku funkcji spod klawiszy F5 i F6 domyślnie sugerowana jest ścieżka do przeciwległego panelu.
-Aby pracować w tym samym folderze, wystarczy wpisać nazwę pliku; można również podać ścieżkę docelową.
-Jeżeli ścieżka zostanie zakończona znakiem odwrotnego ukośnika (\), zostanie zachowana oryginalna nazwa pliku.
-Zastępowanie oraz usuwanie plików wymagają potwierdzenia. Naciśnięcie ESC anuluje bieżącą operację i przerywa
-przetwarzanie pozostałych elementów; operacje już wykonane pozostają w mocy.
+ ^<wrap>Jeśli wtyczka LuaMacro jest zainstalowana, klawisze #F5#, #F6# i #F8# otwierają standardowe okna dialogowe Far. Wymaga to dwóch zwykłych paneli plików. Potwierdzanie usuwania i korzystanie z Kosza zależą od ustawień Far.
 
- ^<wrap>Funkcja ta działa w odniesieniu do standardowych folderów w systemie plików. Scalanie istniejących
-folderów nie jest obsługiwane.
+ ^<wrap>Bez wtyczki LuaMacro działają wbudowane polecenia VisualCompare. Przy kopiowaniu i przenoszeniu wtyczka proponuje ścieżkę docelową dla każdego elementu osobno. Aby użyć folderu źródłowego, wpisz samą nazwę. Zastępowanie i usuwanie wymaga potwierdzenia. #Pliki i foldery są usuwane z pominięciem Kosza.# Scalanie istniejących folderów nie jest obsługiwane.
+
+ ^<wrap>Przy kopiowaniu i przenoszeniu proponowany jest odpowiedni folder po drugiej stronie. Gdy pliki zaznaczono w różnych podfolderach (#Ctrl-U#), Far otwiera osobne okno dla każdego folderu źródłowego. Zapamiętanie wyboru przy zastępowaniu plików dotyczy jednej operacji.
+
+ ^<wrap>Po wykonaniu operacji VisualCompare odświeża listę i usuwa zaznaczenie po obu stronach. Filtr i pozycja kursora zostają zachowane. Jeśli wiersz zniknął, kursor przechodzi do najbliższego wiersza.
+
+ ^<wrap>#Esc# w pierwszym oknie anuluje operację i zachowuje zaznaczenie. Przerwanie serii nie cofa już wykonanych operacji.
 
  #Ctrl-C#      Porównaj zawartość wybranych plików
  #Ctrl-Ins#    Skopiuj listę wybranych plików do schowka
@@ -119,6 +120,12 @@ folderów nie jest obsługiwane.
  #Ctrl-P#      ^<wrap>Umieść wybrane pliki w panelu tymczasowym
 
  Podświetlenie:
+
+ #Shift+↑/↓#         Zaznacz bieżący plik i przejdź do sąsiedniego
+ #Shift+PgUp/PgDn#   Zaznacz pliki o stronę w górę lub w dół
+ #Shift+Home/End#    Zaznacz do początku lub końca listy
+
+ ^<wrap>Jeśli pierwszy plik jest zaznaczony, przytrzymanie #Shift# usuwa zaznaczenie. Strzałkami w lewo i w prawo wybierz stronę lub cały wiersz. Gdy filtr jest pusty, #Spacja# działa jak #Ins#, jeśli w Far jest włączone makro Panel.SpaceToSelect.lua dla spacji. Podczas wpisywania filtru spacja pozostaje częścią nazwy.
 
  #Ins#         Wybierz bieżący plik
  #Ctrl+<Sz+>#  Zaznacz wszystkie pliki
@@ -152,6 +159,10 @@ folderów nie jest obsługiwane.
  #Ctrl-F6#     Wg rozmiaru
  #Ctrl-F7#     Pliki różniące się wyświetlaj na początku listy
  #Ctrl-F12#    Menu sortowania
+
+ ^<wrap>Domyślnie zaznaczone pliki, które się różnią, są wyświetlane białym tekstem na ciemnoczerwonym tle, a identyczne pliki na ciemnozielonym. Pod kursorem pozostaje tło bieżącego wiersza.
+
+ ^<wrap>Filtr i pasujące fragmenty nazw plików są wyróżnione kolorem tła. W zmaksymalizowanym oknie filtr jest widoczny między ścieżkami folderów. Kolor tekstu i tła można zmienić w ustawieniach kolorów w pozycji „Znaleziony tekst”.
 
  W oknie porównania działa filtrowanie wyników. Domyślnie wprowadzony tekst
 wyszukiwany jest na początku nazwy. Aby filtrować nazwę wg znaków znajdujących

@@ -309,6 +309,16 @@ interface
 
     optPostOptimization    :Boolean = False;    { Оптимизация сравнения }
 
+  const
+   {$ifdef Far3}
+    // Opaque COLORREF values (AABBGGRR).
+    clMarkedBackground     = $FF2C4200;  // #00422C
+    clMarkedDiffBackground = $FF221C78;  // #781C22
+   {$else}
+    clMarkedBackground     = clGreen;
+    clMarkedDiffBackground = clMaroon;
+   {$endif Far3}
+
   var
     optDlgColor            :TFarColor;
     optCurColor            :TFarColor;
@@ -525,13 +535,13 @@ interface
   begin
     optDlgColor      := UndefColor;
     optCurColor      := UndefColor;
-    optSelColor      := MakeColor(clBlack, clGreen);
+    optSelColor      := MakeColor(clWhite, clMarkedBackground);
     optDiffColor     := MakeColor(clBlack, clCyan);
     optSameColor     := MakeColor(clGray, clBlack);
     optOrphanColor   := MakeColor(clBlue, clBlack);
     optOlderColor    := MakeColor(clMaroon, clBlack);
     optNewerColor    := MakeColor(clRed, clBlack);
-    optFoundColor    := MakeColor(clLime, clBlack);
+    optFoundColor    := MakeColor(clBlack, clYellow);
     optHeadColor     := MakeColor(clWhite, clGreen);
   end;
 

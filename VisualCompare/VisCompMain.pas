@@ -27,6 +27,7 @@ interface
     VisCompTexts,
     VisCompPromptDlg,
     VisCompFilesDlg,
+    VisCompNative,
     VisCompTextsDlg,
     VisCompOptionsDlg;
 
@@ -40,6 +41,8 @@ interface
 
       procedure Configure; override;
       function Open(AFrom :Integer; AParam :TIntPtr) :THandle; override;
+      function OpenMacro(AInt :TIntPtr; AStr :PTChar) :THandle; override;
+      function DialogEvent(AEvent :Integer; AParam :PFarDialogEvent) :Integer; override;
       function OpenCmdLine(AStr :PTChar) :THandle; override;
       function EditorEvent(AID :Integer; AEvent :Integer; AParam :Pointer) :Integer; override;
      {$ifdef Far3}
@@ -87,7 +90,7 @@ interface
   end;
 
 
-  procedure CompareFolders2(const AFolder1, AFolder2 :TString);
+  procedure CompareFolders2(const AFolder1, AFolder2 :TString; State :TNativeAction = nil);
   var
     vPath1, vPath2 :TString;
     vSource1, vSource2 :TDataProvider;
@@ -104,7 +107,7 @@ interface
     if vPath2 = '' then
       vPath2 := GetPanelDir(vSide <> 0);
 
-    if not CompareDlg(vPath1, vPath2) then
+    if (State = nil) and not CompareDlg(vPath1, vPath2) then
       Exit;
 
     vSource1 := nil; vSource2 := nil; vComp := nil;
@@ -115,7 +118,7 @@ interface
       vComp := TComparator.CreateEx(vSource1, vSource2);
       vComp.CompareFolders;
 
-      ShowFilesDlg(vComp);
+      ShowFilesDlg(vComp, State);
 
     finally
       FreeObj(vComp);
@@ -208,6 +211,30 @@ interface
     end;
   end;
 
+
+  function TVisCompPlug.OpenMacro(AInt :TIntPtr; AStr :PTChar) :THandle;
+  var
+    State :TNativeAction;
+  begin
+    if (AStr = nil) or not NativeCallback(AStr, Result, State) then begin
+      Result := inherited OpenMacro(AInt, AStr);
+      Exit;
+    end;
+    if State = nil then Exit;
+    Inc(FPluginLock);
+    try
+      CompareFolders2(State.Roots[0], State.Roots[1], State);
+    finally
+      State.Free;
+      Dec(FPluginLock);
+    end;
+  end;
+
+  function TVisCompPlug.DialogEvent(AEvent :Integer; AParam :PFarDialogEvent) :Integer;
+  begin
+    Result := 0;
+    if PendingAction <> nil then PendingAction.WatchDialog(AEvent, AParam);
+  end;
 
   function TVisCompPlug.OpenCmdLine(AStr :PTChar) :THandle; {override;}
   var
