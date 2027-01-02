@@ -1,0 +1,220 @@
+﻿.Language=English,English
+.PluginContents=VisualCompare
+.Options CtrlStartPosChar=^<wrap>
+
+@Contents
+$ #VisualCompare — Comparing files and folders#
+
+ ^<wrap>VisualCompare compares folders and text files. It displays the results in two columns and highlights differences in color.
+
+ To start a comparison from the Far command line, use one of these forms.
+
+   #VC: Folder1 Folder2#
+   #VC: File1 File2#
+
+ ^<wrap>You can also compare plugin panels. VisualCompare skips subfolders on these panels and can compare file contents only if the plugin provides access to real files.
+
+ ^<wrap>To compare a working copy with its local Subversion (SVN) base, enter #SVN:# in place of one of the folders. This command compares the local base with the current folder.
+
+   #VC: SVN: .#
+
+ ~Comparison dialog~@Compare@
+
+ ~Comparing folders~@CompareFolders@
+ ~Comparing text files~@CompareTexts@
+
+ ~Settings~@Options@
+
+ ~About the author~@About@
+
+@Compare
+$ #VisualCompare — Comparison dialog#
+
+ #Left folder# and #Right Folder#
+   ^<wrap>Enter the full path to each folder. You can also use either of these special names.
+
+   #Plugin:#   Use the plugin panel on that side.
+   #SVN:#      Use the local SVN base.
+
+ #File mask#
+   ^<wrap>Specify which files to include. To exclude files, put the exclusion mask after a vertical bar (#|#). Regular expressions are not supported.
+
+ #Recursive#
+   ^<wrap>Compare all subfolders. This setting has no effect on plugin panels.
+
+ #Skip hidden files/folders#
+   ^<wrap>Skip files and folders with the Hidden attribute.
+
+ #Do not scan orphan folders#
+   ^<wrap>When comparing recursively, scan only subfolders that exist on both sides.
+
+ #Compare contents#
+   ^<wrap>Compare the contents of the files. This setting has no effect on plugin panels that do not provide access to real files.
+
+ #Compare as text#
+   ^<wrap>Compare files line by line using the text comparison settings. Clear this option to compare files byte by byte.
+
+   ^<wrap>VisualCompare automatically switches to a binary comparison if a file exceeds the maximum text size or contains a character with code zero (NUL).
+
+ ~Contents~@Contents@
+
+@CompareFolders
+$ #VisualCompare — Comparing folders#
+
+ #Navigation and commands#
+
+ #Enter#          Compare the current pair of files
+ #Shift+Enter#    Choose a comparison program
+
+ #Ctrl+PgUp#      Go to the parent folder
+ #Ctrl+\#         Go to the root of the comparison
+
+ #F2#             Open the commands menu
+ #F9#             Open the options menu
+
+ #F3#             View the current file
+ #F4#             Edit the current file
+
+ #File operations#
+
+ #F5#             Copy
+ #F6#             Move or rename
+ #F8#             Delete
+
+ ^<wrap>Press #Left# or #Right# to choose a side. If the whole row is active, VisualCompare asks which side to use. The command applies to the marked items on that side. If nothing is marked, it applies to the current item.
+
+ ^<wrap>With LuaMacro installed, #F5#, #F6# and #F8# open Far's standard dialogs. Both panels must be regular file system panels. Far's settings determine whether to confirm deletions and use the Recycle Bin.
+
+ ^<wrap>Without LuaMacro, VisualCompare uses its built-in commands. For each copy or move, it prompts for a destination. Enter just a name to keep the item in its source folder. You must confirm overwrites and deletions. #Deleted files and folders bypass the Recycle Bin.# You cannot merge existing folders.
+
+ ^<wrap>For copies and moves, the suggested destination is the corresponding folder on the other side. If you mark files in different subfolders in the flat list (#Ctrl+U#), Far opens a separate dialog for each source folder. #Remember choice# in the overwrite dialog applies only to the current batch.
+
+ ^<wrap>After an operation, VisualCompare refreshes the list and clears the marks on both sides. It keeps the filter and cursor position. If the current row disappears, the cursor moves to the nearest remaining row.
+
+ ^<wrap>Press #Esc# in the first dialog to cancel and keep the marks. Stopping a batch leaves completed operations in place.
+
+ #Ctrl+C#         Compare the contents of the marked files
+ #Ctrl+Ins#       Copy the list of marked files to the clipboard
+
+ #Ctrl+PgDn#      ^<wrap>Go to the current file in Far. Items marked in the comparison are selected on Far's file panels.
+ #Ctrl+P#         Send the marked files to the temporary panel
+
+ #Selecting files#
+
+ #Shift+Up/Down#      ^<wrap>Mark the current file and move up or down one row
+ #Shift+PgUp/PgDn#    Mark a page of files above or below
+ #Shift+Home/End#     Mark files to the start or end of the list
+
+ ^<wrap>If the first file is already marked, moving with #Shift# held down clears marks instead. Use #Left# and #Right# to select one side or the whole row.
+
+ ^<wrap>When the filter is empty, #Space# works like #Ins# if Far's Panel.SpaceToSelect.lua macro is enabled and bound to Space. Once you start typing a filter, spaces become part of the search text.
+
+ #Ins#            Toggle the mark on the current file
+ #Ctrl+Num+#      Mark all files
+ #Ctrl+Num-#      Clear all marks
+ #Ctrl+Num*#      Invert the selection
+ #Alt+Num+#       Mark all files of the same color as the current file
+ #Alt+Num-#       Clear marks on files of the same color
+
+ #Display#
+
+ #Ctrl+U#         Switch between the folder tree and a flat list
+
+ #Ctrl+=#         Show or hide identical files
+ #Ctrl+-#         Show or hide files that differ
+ #Ctrl+[#         Show or hide files found only on the left
+ #Ctrl+]#         Show or hide files found only on the right
+
+ #Ctrl+1#         Show or hide folder summaries
+ #Ctrl+2#         Show or hide file sizes
+ #Ctrl+3#         Show or hide modification times
+ #Ctrl+4#         Show or hide file attributes
+ #Ctrl+5#         Show or hide folder attributes
+
+ #Ctrl+M#         Maximize or restore the comparison window
+
+ #Sorting#
+
+ #Ctrl+F3#        Sort by name
+ #Ctrl+F4#        Sort by extension
+ #Ctrl+F5#        Sort by modification time
+ #Ctrl+F6#        Sort by size
+ #Ctrl+F7#        List files that differ first
+ #Ctrl+F12#       Open the sort menu
+
+ #Colors and filtering#
+
+ ^<wrap>By default, marked files have white text on a dark red background if they differ or on a dark green background if they match. The current row keeps its cursor background.
+
+ ^<wrap>VisualCompare highlights the filter and the matching parts of file names. In a maximized window, the filter appears between the two folder paths. To change the text and background colors, choose #Found text# in the #Colors# menu.
+
+ ^<wrap>Type to filter the list. By default, VisualCompare matches the start of each word. Start the filter with an asterisk (#*#) to match text anywhere in a name.
+
+ ~Contents~@Contents@
+
+@CompareTexts
+$ #VisualCompare — Comparing text files#
+
+ #Navigating differences#
+
+ #Alt+Down#       Go to the next difference
+ #Alt+Up#         Go to the previous difference
+ #Alt+Right#      ^<wrap>Go to the start of the next block of changes on this line
+ #Alt+Left#       ^<wrap>Go to the start of the previous block of changes on this line
+ #Alt+Home#       Go to the first difference
+ #Alt+End#        Go to the last difference
+
+ #Commands#
+
+ #F2#             Open the commands menu
+ #F9#             Open the options menu
+
+ #F3#             ^<wrap>View the file at the current line without adding it to the viewer history
+ #F4#             Edit the file at the current cursor position
+ #F8#             Change the code page
+
+ #Display#
+
+ #Ctrl+1#         Show or hide line numbers
+ #Ctrl+2#         Show or hide the current lines at the bottom
+ #Ctrl+3#         Toggle highlighting of changes within a line
+ #Ctrl+4#         Show or hide spaces and tabs
+
+ #Moving through the text#
+
+ ^<wrap>Use the same navigation keys as in Far's ~internal editor~@:Editor@.
+
+ #Selecting and copying text#
+
+ #Shift+Arrows#   ^<wrap>Select a block of text. You can also drag with the mouse.
+ #Double-click#   Select a word with the left mouse button.
+ #Ctrl+A#         ^<wrap>Select all text. You can also double-click the line number column.
+ #Ctrl+Ins#, #Ctrl+C#  Copy the selection to the clipboard
+
+ ~Contents~@Contents@
+
+@Options
+$ #VisualCompare — Settings#
+
+ #Autoscroll to first difference#
+   ^<wrap>When you open a ~text comparison~@CompareTexts@, move the cursor to the first difference, if there is one.
+
+ #Tab size#
+   ^<wrap>Set the tab width in text files to a value from 1 to 9. The default is 8.
+
+ #Max text size (M)#
+   ^<wrap>Set the maximum file size for text comparison in megabytes. VisualCompare compares larger files byte by byte.
+
+ ~Contents~@Contents@
+
+@About
+$ #VisualCompare — About the author#
+
+ #VisualCompare# compares files and folders in Far Manager.
+
+ ~Releases~@https://github.com/Sim-md/far-plugins/releases@
+ ~Source code~@https://github.com/Sim-md/far-plugins@
+ ~Original project~@http://code.google.com/p/far-plugins@
+
+ (c) 2010, Max Rusov
+ ~Max.Rusov@@gmail.com~@mailto:Max.Rusov@@gmail.com@
